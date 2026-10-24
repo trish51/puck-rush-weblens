@@ -2,7 +2,7 @@
 
 A top-down air hockey survival game that plays right inside Snapchat, built as a Snapchat **Web Lens** for the Web Lens Game Challenge.
 
-Work in progress: the gameplay is in, the look comes next.
+Work in progress: in testing before release.
 
 ## How it plays
 
