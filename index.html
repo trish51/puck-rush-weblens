@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Puck Rush</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas id="game" aria-label="Puck Rush air hockey table"></canvas>
+    <div id="safeTop" class="safe-probe top" aria-hidden="true"></div>
+    <div id="safeBot" class="safe-probe bot" aria-hidden="true"></div>
+
+    <!-- PLAY HUD: the bot's name in its half, your goals and lives in yours; nothing over the table -->
+    <section id="hud" class="hud hidden">
+      <button id="pauseBtn" class="icon-btn pause-btn" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1" fill="currentColor"/></svg>
+      </button>
+      <div id="botChip" class="bot-chip"><span class="lv">LV <b id="botLv">1</b></span><b id="botName">PIP</b></div>
+      <div id="scoreBox" class="score-box">
+        <div class="goals"><b id="goalNum">0</b><span>GOALS</span></div>
+        <div id="lives" class="lives" aria-label="Lives"></div>
+      </div>
+      <div id="banner" class="banner hidden" aria-live="polite"><b id="bannerBig"></b><span id="bannerSmall"></span></div>
+      <!-- first game ever only: shown before play starts, faded out before the serve -->
+      <div id="dragHint" class="drag-hint hidden">
+        <div class="finger" aria-hidden="true"></div>
+        <p><b>Drag anywhere</b> to move your mallet</p>
+      </div>
+    </section>
+
+    <!-- HOME -->
+    <section id="home" class="screen home">
+      <div class="home-icons">
+        <button id="helpBtn" class="icon-btn" aria-label="How to play"><b class="q">?</b></button>
+        <button id="muteBtn" class="icon-btn" aria-label="Sound on or off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path class="cross" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      </div>
+      <div class="brand">
+        <h1 class="logo" aria-label="Puck Rush"><span class="l1">PUCK</span><span class="l2">RUSH</span></h1>
+        <p class="tagline">Air hockey survival · 3 lives</p>
+      </div>
+      <div class="home-actions">
+        <div id="homeBest" class="home-best hidden">BEST <b id="homeBestNum">0</b> <span>goals</span></div>
+        <button id="playBtn" class="btn primary big"><span>PLAY</span></button>
+        <div class="btn-row">
+          <button id="styleBtn" class="btn secondary"><span>Style</span><i id="styleBadge" class="badge hidden">NEW</i></button>
+          <button id="boardBtn" class="btn secondary"><svg class="lock-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="2.6" fill="none"/></svg><span>Leaderboard</span></button>
+        </div>
+        <div id="homeStatus" class="status-line hidden"></div>
+        <div id="buildTag" class="build-tag hidden"></div>
+      </div>
+    </section>
+
+    <!-- HOW TO PLAY -->
+    <section id="help" class="screen dim hidden">
+      <div class="panel">
+        <div class="panel-title">HOW TO PLAY</div>
+        <ul class="howto">
+          <li><i class="hi drag"></i><div><b>Drag anywhere</b> to move your mallet around your half.</div></li>
+          <li><i class="hi goal"></i><div>Hit the puck into the <b>slot at the top</b>. Each goal levels the bot up.</div></li>
+          <li><i class="hi heart"></i><div>Every goal against you costs a <b>life</b>. Lose all 3 and it's over.</div></li>
+          <li><i class="hi star"></i><div>Your score is your goals. Score <b>5, 10 and 20</b> to unlock new mallets and pucks.</div></li>
+        </ul>
+        <button id="helpClose" class="btn primary"><span>Got it!</span></button>
+      </div>
+    </section>
+
+    <!-- STYLE: mallet and puck designs -->
+    <section id="style" class="screen dim hidden">
+      <div class="panel style-panel">
+        <div class="panel-title">STYLE</div>
+        <div class="style-label">MALLET</div>
+        <div id="malletRow" class="style-row"></div>
+        <div class="style-label">PUCK</div>
+        <div id="puckRow" class="style-row"></div>
+        <button id="styleClose" class="btn primary"><span>Done</span></button>
+      </div>
+    </section>
+
+    <!-- PAUSED -->
+    <section id="pause" class="screen dim hidden">
+      <div class="panel">
+        <div class="panel-title">PAUSED</div>
+        <button id="resumeBtn" class="btn primary"><span>Resume</span></button>
+        <button id="quitBtn" class="btn secondary"><span>Home</span></button>
+      </div>
+    </section>
+
+    <!-- GAME OVER -->
+    <section id="over" class="screen dim hidden">
+      <div class="panel over">
+        <div id="overFace" class="over-face"></div>
+        <div id="overTitle" class="panel-title">GAME OVER</div>
+        <div class="over-main">
+          <b id="overScore">0</b>
+          <span class="label">GOALS</span>
+        </div>
+        <div id="overBest" class="over-best">BEST <b>0</b></div>
+        <div id="overReached" class="over-reached"></div>
+        <div id="overUnlock" class="over-unlock hidden"></div>
+        <div id="overStatus" class="status-line hidden"></div>
+        <button id="retryBtn" class="btn primary big"><span>PLAY AGAIN</span></button>
+        <div class="btn-row">
+          <button id="overHomeBtn" class="btn secondary"><span>Home</span></button>
+          <button id="overBoardBtn" class="btn secondary"><svg class="lock-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="2.6" fill="none"/></svg><span>Leaderboard</span></button>
+        </div>
+      </div>
+    </section>
+
+    <div id="carouselOverlay" class="carousel-overlay hidden" aria-hidden="true"><i class="t"></i><i class="l"></i><i class="b"></i></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

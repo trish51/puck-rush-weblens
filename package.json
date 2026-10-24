@@ -1,0 +1,27 @@
+{
+  "name": "puck-rush",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "preview:single": "vite build --config vite.preview.config.ts",
+    "zip": "npm run build && node scripts/zip.mjs",
+    "test": "node scripts/test.mjs",
+    "sim": "node scripts/sim.mjs"
+  },
+  "devDependencies": {
+    "archiver": "^7.0.1",
+    "playwright": "1.56.1",
+    "typescript": "5.6",
+    "vite": "^6.4.4",
+    "vite-plugin-singlefile": "^2.3.0"
+  },
+  "dependencies": {
+    "@fontsource/russo-one": "^5.3.0",
+    "@fontsource/titillium-web": "^5.3.0",
+    "@snap/web-lens-api": "0.1.2"
+  }
+}

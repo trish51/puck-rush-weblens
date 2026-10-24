@@ -1,0 +1,165 @@
+/* style.css — step 1 placeholder look: clean and readable; the real theme comes next. */
+:root {
+  --safe-top: calc(env(safe-area-inset-top, 0px) + var(--dev-inset, 0px));
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --display: "Russo One", "Titillium Web", sans-serif;
+  --body: "Titillium Web", sans-serif;
+  --ink: #141a26;
+  --panel: #1b2333;
+  --red: #e5343f;
+  --yellow: #ffd23f;
+  --dim: #aab4c6;
+  /* set from script: the centre line's y and the rail thickness, in px */
+  --mid: 50vh;
+  --rail: 16px;
+  --hint-y: 75vh;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #121722; overscroll-behavior: none; }
+body { font-family: var(--body); color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+canvas#game { position: fixed; inset: 0; display: block; }
+/* fonts load before anything shows (no flash of a fallback font) */
+body:not(.ready) .screen, body:not(.ready) .hud { visibility: hidden; }
+
+.safe-probe { position: fixed; left: 0; width: 1px; pointer-events: none; visibility: hidden; }
+.safe-probe.top { top: 0; height: var(--safe-top); }
+.safe-probe.bot { bottom: 0; height: var(--safe-bottom); }
+.hidden { display: none !important; }
+
+.screen { position: fixed; inset: 0; z-index: 10; }
+.dim { display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-top) + 16px) 18px calc(var(--safe-bottom) + 16px); background: rgba(8, 12, 22, 0.62); z-index: 20; animation: fadein 0.2s ease; }
+@keyframes fadein { from { opacity: 0; } }
+
+/* ---------- buttons ---------- */
+.btn {
+  position: relative; width: 100%; height: 54px; margin-top: 12px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-family: var(--display); font-size: 20px; letter-spacing: 1.5px; text-transform: uppercase;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.btn.primary { background: linear-gradient(180deg, #ff5a63, var(--red) 60%, #c41f2b); color: #fff; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.2), 0 5px 0 #7d0f17, 0 8px 18px rgba(0, 0, 0, 0.35); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+.btn.secondary { background: #f4f7fb; color: var(--ink); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12), 0 4px 0 #8d99ad; font-size: 16px; }
+.btn.big { height: 68px; font-size: 32px; letter-spacing: 3px; }
+.btn.pressed { transform: translateY(3px); }
+.btn.primary.pressed { box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.2), 0 2px 0 #7d0f17; }
+.btn.secondary.pressed { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12), 0 1px 0 #8d99ad; }
+.btn.busy { pointer-events: none; }
+.btn.busy > span::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -1px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn-row { display: flex; gap: 12px; margin-top: 14px; width: 100%; }
+.btn-row .btn { margin-top: 0; flex: 1; }
+.btn .lock-ico { display: none; width: 16px; height: 16px; }
+.btn.locked .lock-ico { display: inline-block; }
+.btn.secondary.locked, .btn.secondary:disabled { background: rgba(244, 247, 251, 0.55); color: rgba(20, 26, 38, 0.6); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25); cursor: default; }
+.badge { position: absolute; top: -10px; right: -4px; font-style: normal; font-family: var(--body); font-weight: 900; font-size: 11px; letter-spacing: 1px; background: var(--yellow); color: var(--ink); padding: 2px 7px; border-radius: 8px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3); }
+
+.icon-btn { width: 44px; height: 44px; display: grid; place-items: center; flex: none; color: #fff; background: rgba(20, 26, 38, 0.82); border-radius: 12px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); transition: transform 0.08s; }
+.icon-btn svg { width: 22px; height: 22px; }
+.icon-btn .q { font-family: var(--display); font-size: 22px; font-weight: 400; }
+.icon-btn.pressed { transform: translateY(2px); }
+.icon-btn .cross { display: none; }
+.icon-btn.off .wave { display: none; }
+.icon-btn.off .cross { display: inline; }
+.icon-btn.off { color: #8a919e; }
+
+/* ---------- home (title and buttons stay clear of Snapchat's carousel overlay:
+   top 6.5%, left 13% down to 33%, bottom 15.5%) ---------- */
+.home { background: linear-gradient(180deg, rgba(10, 14, 24, 0.72) 0%, rgba(10, 14, 24, 0.25) 34%, rgba(10, 14, 24, 0.1) 50%, rgba(10, 14, 24, 0.55) 100%); }
+.home-icons { position: absolute; top: max(calc(6.5vh + 10px), calc(var(--safe-top) + 10px)); right: 14px; display: flex; gap: 10px; }
+.brand { position: absolute; top: max(13vh, calc(var(--safe-top) + 64px)); left: 15%; right: 15%; text-align: center; }
+.logo { font-family: var(--display); font-weight: 400; line-height: 0.86; display: flex; flex-direction: column; align-items: center; font-size: min(17vw, 9vh); letter-spacing: 2px; }
+.logo .l1 { color: #fff; text-shadow: 0 5px 0 #1d2638, 0 10px 24px rgba(0, 0, 0, 0.5); }
+.logo .l2 { color: var(--yellow); text-shadow: 0 5px 0 #7a5600, 0 10px 24px rgba(0, 0, 0, 0.5); }
+.tagline { margin-top: 12px; font-weight: 700; font-size: 15px; letter-spacing: 1.5px; text-transform: uppercase; color: #e8edf5; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); text-wrap: balance; }
+.home-actions { position: absolute; left: 50%; transform: translateX(-50%); width: min(330px, 78vw); bottom: calc(15.5vh + 14px); display: flex; flex-direction: column; align-items: center; }
+.home-best { font-family: var(--display); font-size: 18px; letter-spacing: 1.5px; margin-bottom: 4px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); }
+.home-best b { color: var(--yellow); font-weight: 400; font-size: 24px; }
+.home-best span { font-family: var(--body); font-weight: 700; font-size: 14px; color: #dfe6f0; }
+/* status lines: space reserved so nothing jumps when they appear */
+.status-line { min-height: 20px; margin-top: 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; color: #e8edf5; text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); text-wrap: balance; }
+.build-tag { position: absolute; top: 100%; margin-top: 2px; font-size: 10px; color: rgba(255, 255, 255, 0.6); white-space: nowrap; }
+
+/* ---------- panels ---------- */
+.panel { width: min(340px, 100%); background: var(--panel); border-radius: 22px; padding: 22px 20px 20px; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08), 0 14px 40px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; align-items: center; }
+.panel-title { font-family: var(--display); font-size: 28px; letter-spacing: 2px; text-align: center; }
+.howto { list-style: none; margin: 14px 0 4px; display: grid; gap: 12px; width: 100%; }
+.howto li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; font-size: 15px; line-height: 1.3; color: #e2e8f2; text-wrap: balance; }
+.howto b { color: #fff; }
+.hi { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #2a3550; }
+.hi::before { font-family: var(--display); font-style: normal; font-size: 18px; }
+.hi.drag::before { content: "↕"; }
+.hi.goal::before { content: "↑"; color: var(--yellow); }
+.hi.heart::before { content: "♥"; color: #ff6b74; }
+.hi.star::before { content: "★"; color: var(--yellow); }
+
+.style-panel .style-label { align-self: flex-start; margin-top: 14px; font-weight: 900; font-size: 13px; letter-spacing: 2px; color: var(--dim); }
+.style-row { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.sw { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px 6px; border-radius: 14px; background: #232d42; font-size: 12px; font-weight: 700; color: #dfe6f0; }
+.sw .disc { width: 46px; height: 46px; border-radius: 50%; }
+.sw.sel { box-shadow: 0 0 0 3px var(--yellow); }
+.sw.locked .disc { filter: grayscale(1) brightness(0.55); }
+.sw .lockt { position: absolute; top: 20px; font-family: var(--display); font-size: 13px; color: #fff; text-shadow: 0 1px 3px #000; }
+.sw small { font-size: 11px; color: var(--dim); }
+
+/* ---------- game over ---------- */
+.over { padding-top: 18px; }
+/* the whole Bitmoji, never cropped (the 2D avatar is a square image) */
+.over-face { width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #33415f, #1f2840); display: grid; place-items: center; overflow: visible; }
+.over-face img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.over .panel-title { margin-top: 8px; }
+.over-main { display: flex; flex-direction: column; align-items: center; margin-top: 4px; }
+.over-main b { font-family: var(--display); font-weight: 400; font-size: 72px; line-height: 1; color: var(--yellow); text-shadow: 0 4px 0 #7a5600; }
+.over-main .label { font-weight: 900; font-size: 13px; letter-spacing: 3px; color: var(--dim); margin-top: 6px; }
+.over-best { margin-top: 10px; font-family: var(--display); font-size: 17px; letter-spacing: 1px; min-height: 24px; }
+.over-best.new { color: var(--yellow); }
+.over-best s { font-family: var(--body); font-weight: 600; font-size: 13px; color: var(--dim); margin-left: 6px; }
+.over-reached { margin-top: 4px; font-size: 14px; font-weight: 700; color: #dfe6f0; }
+.over-unlock { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 210, 63, 0.14); color: #ffe48a; font-size: 14px; font-weight: 700; text-align: center; text-wrap: balance; }
+
+/* ---------- play HUD (small, along the edges; the table stays clear) ---------- */
+.hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.hud button { pointer-events: auto; }
+.pause-btn { position: absolute; top: calc(var(--safe-top) + 8px); right: 8px; width: 40px; height: 40px; background: rgba(20, 26, 38, 0.55); box-shadow: none; }
+.bot-chip { position: absolute; left: calc(var(--rail) + 8px); bottom: calc(100% - var(--mid) + 10px); display: flex; flex-direction: column; font-family: var(--display); line-height: 1.05; color: #2b3447; }
+.bot-chip .lv { font-size: 12px; letter-spacing: 1px; opacity: 0.75; }
+.bot-chip .lv b { font-weight: 400; }
+.bot-chip > b { font-weight: 400; font-size: 17px; letter-spacing: 1px; }
+.score-box { position: absolute; right: calc(var(--rail) + 8px); top: calc(var(--mid) + 8px); display: flex; flex-direction: column; align-items: flex-end; color: #2b3447; }
+.score-box .goals { display: flex; align-items: baseline; gap: 5px; }
+.score-box .goals b { font-family: var(--display); font-weight: 400; font-size: 34px; line-height: 1; color: var(--red); }
+.score-box .goals span { font-weight: 900; font-size: 11px; letter-spacing: 1.5px; opacity: 0.7; }
+.lives { display: flex; gap: 3px; margin-top: 3px; }
+.lives svg { width: 17px; height: 17px; color: var(--red); transition: transform 0.25s, opacity 0.25s; }
+.lives svg.lost { color: #b9c2d2; opacity: 0.6; transform: scale(0.85); }
+.lives svg.pop { animation: heartpop 0.6s ease; }
+@keyframes heartpop { 30% { transform: scale(1.6); } }
+
+.banner { position: absolute; left: 0; right: 0; top: var(--mid); transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+.banner b { font-family: var(--display); font-weight: 400; font-size: min(15vw, 64px); letter-spacing: 2px; color: #fff; text-shadow: 0 4px 0 #1d2638, 0 0 24px rgba(0, 0, 0, 0.35); -webkit-text-stroke: 1px #1d2638; }
+.banner span { margin-top: 4px; font-weight: 900; font-size: 16px; letter-spacing: 1.5px; color: #1d2638; background: rgba(255, 255, 255, 0.92); padding: 4px 12px; border-radius: 10px; }
+.banner.good b { color: var(--yellow); }
+.banner.bad b { color: #ff6b74; }
+.banner.level b { color: #fff; font-size: min(11vw, 46px); }
+.banner.show { animation: banner 1.4s ease forwards; }
+@keyframes banner { 0% { opacity: 0; transform: translateY(-50%) scale(0.6); } 12% { opacity: 1; transform: translateY(-50%) scale(1.08); } 20% { transform: translateY(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-50%) scale(1); } }
+
+/* first game ever: the drag hint in your half (absolute: nothing moves when it fades) */
+.drag-hint { position: absolute; left: 12%; right: 12%; top: var(--hint-y); transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; transition: opacity 0.45s ease; }
+.drag-hint.fade { opacity: 0; }
+.drag-hint p { min-height: 2.6em; font-size: 18px; font-weight: 700; line-height: 1.3; color: #1d2638; text-wrap: balance; }
+.drag-hint p b { color: var(--red); }
+.drag-hint .finger { width: 44px; height: 44px; border-radius: 50%; background: rgba(229, 52, 63, 0.25); box-shadow: 0 0 0 3px rgba(229, 52, 63, 0.7); animation: swipe 1.3s ease-in-out infinite; }
+@keyframes swipe { 0%, 100% { transform: translateX(-60px); } 50% { transform: translateX(60px); } }
+
+/* dev: ?carousel draws Snapchat's carousel overlay areas */
+.carousel-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+.carousel-overlay i { position: absolute; background: rgba(255, 0, 0, 0.28); outline: 1px solid red; }
+.carousel-overlay .t { left: 0; right: 0; top: 0; height: 6.5%; }
+.carousel-overlay .l { left: 0; top: 6.5%; width: 13%; height: 26.5%; }
+.carousel-overlay .b { left: 0; right: 0; bottom: 0; height: 15.5%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .drag-hint .finger, .banner.show { animation-duration: 0.01s; }
+}
