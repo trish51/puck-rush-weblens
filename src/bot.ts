@@ -43,7 +43,8 @@ export class Bot {
   private readNoise = 0;
   private aimNoise = 0;
   private bankSide = 0; // -1 left rail, +1 right rail, 0 straight
-  private brave = false; // steps up to a fast puck coming at its goal, instead of blocking
+  private brave = false;
+  private slamK = 1; // this strike's speed multiplier (a slam hits harder than the mallet's cruising speed) // steps up to a fast puck coming at its goal, instead of blocking
   private strikeT = 0;
   private recoverT = 0;
   private waitT = 0;
@@ -51,6 +52,7 @@ export class Bot {
   private sdy = 1;
   private seen: Snap | null = null;
   private stillT = 0;
+  private drift = 0;
 
   constructor(public side: Side, skill: BotSkill, private rng: Rng = Math.random) {
     this.skill = skill;
@@ -82,10 +84,12 @@ export class Bot {
 
   private resample(): void {
     this.readNoise = gauss(this.rng) * this.skill.readErr;
+    this.drift = gauss(this.rng) * this.skill.wander;
     this.aimNoise = gauss(this.rng) * this.skill.aimErr;
     const r = this.rng();
     this.bankSide = r < this.skill.bank ? (this.rng() < 0.5 ? -1 : 1) : 0;
     this.brave = this.rng() < this.skill.attack * 0.6 + 0.2;
+    this.slamK = this.rng() < this.skill.slam ? Math.min(1.7, 4.2 / Math.max(0.5, this.skill.speed * this.skill.power)) : 1;
   }
 
   // ---- frame helpers (own goal at y = 0) ----
@@ -109,8 +113,8 @@ export class Bot {
     const me = T.m[this.side];
     const M = { x: me.x, y: this.ly(T, me.y) };
     const sk = this.skill;
-    const homeY = 0.16;
-    const defY = 0.2;
+    const homeY = sk.homeY;
+    const defY = Math.max(0.2, sk.homeY * 0.9);
     const reach = PUCK_R + MALLET_R;
 
     let tx = 0.5;
@@ -141,11 +145,11 @@ export class Bot {
     } else if (this.strikeT > 0) {
       this.strikeT -= dt;
       this.mode = "strike";
-      strikeVel = [this.sdx * sk.speed * sk.power, this.sdy * sk.speed * sk.power];
+      strikeVel = [this.sdx * sk.speed * sk.power * this.slamK, this.sdy * sk.speed * sk.power * this.slamK];
       if (this.strikeT <= 0) this.recoverT = 0.22;
     } else if (this.waitT > 0 && ownHalf) {
       this.mode = "wait";
-      tx = 0.5 + (s.x - 0.5) * 0.5;
+      tx = 0.5 + (s.x - 0.5) * sk.track + this.drift;
       ty = homeY;
     } else if (this.recoverT > 0) {
       this.mode = "recover";
@@ -237,7 +241,7 @@ export class Bot {
           this.sdx = dx;
           this.sdy = dy;
           this.strikeT = 0.2;
-          strikeVel = [dx * sk.speed * sk.power, dy * sk.speed * sk.power];
+          strikeVel = [dx * sk.speed * sk.power * this.slamK, dy * sk.speed * sk.power * this.slamK];
         } else {
           this.mode = "approach";
           tx = bx;
@@ -248,7 +252,7 @@ export class Bot {
       return this.defend(T, s, M, defY, dt);
     } else {
       this.mode = "home";
-      tx = 0.5 + (s.x - 0.5) * 0.35;
+      tx = 0.5 + (s.x - 0.5) * sk.track + this.drift;
       ty = homeY;
     }
     return this.move(T, M, tx, ty, strikeVel, dt);
@@ -319,7 +323,7 @@ export class Bot {
     let ax = dvx - this.vx;
     let ay = dvy - this.vy;
     const a = Math.hypot(ax, ay);
-    const amax = sk.accel * dt;
+    const amax = sk.accel * (vel ? 2.2 : 1) * dt;
     if (a > amax) {
       ax *= amax / a;
       ay *= amax / a;

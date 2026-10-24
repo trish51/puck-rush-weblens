@@ -47,7 +47,18 @@ export type PhysEv =
   | { t: "hit"; side: Side; speed: number; x: number; y: number }
   | { t: "rail"; speed: number; x: number; y: number }
   | { t: "post"; speed: number; x: number; y: number }
-  | { t: "goal"; scorer: Side; speed: number; x: number };
+  | { t: "goal"; scorer: Side; speed: number; x: number }
+  /** the puck was jammed between a mallet and a rail and has been shot back out */
+  | { t: "kick"; side: Side; x: number; y: number };
+
+/** jam protection: this many mallet hits against a railed puck within JAM_WINDOW s... */
+export const JAM_HITS = 4;
+export const JAM_WINDOW = 0.7;
+/** ...or the puck held against a rail by a mallet this long (s), and it shoots out */
+export const JAM_HOLD = 0.55;
+export const KICK_SPEED = 2.4;
+/** the mallet that jammed it can't touch it for this long after the kick (s), so it can't re-trap it */
+export const KICK_GHOST = 0.28;
 
 export class Table {
   L: number;
@@ -57,6 +68,15 @@ export class Table {
   lastSub = 1;
   /** the last side that touched the puck (-1 = nobody since the serve) */
   lastTouch: Side | -1 = -1;
+  /** seconds since the table was made */
+  t = 0;
+  private jamHits: [number[], number[]] = [[], []];
+  private holdT: [number, number] = [0, 0];
+  private ghost: [number, number] = [0, 0];
+  /** is this mallet passing through the puck right after a jam kick? */
+  ghosting(i: Side): boolean {
+    return this.ghost[i] > 0;
+  }
 
   constructor(L: number) {
     this.L = L;
@@ -102,6 +122,9 @@ export class Table {
     p.vy = 0;
     p.live = true;
     this.lastTouch = -1;
+    this.jamHits = [[], []];
+    this.holdT = [0, 0];
+    this.ghost = [0, 0];
     // never drop it under a mallet: slide it sideways off the mallet that's there
     const m = this.m[to];
     const d = Math.hypot(p.x - m.x, p.y - m.y);
@@ -115,7 +138,9 @@ export class Table {
   step(to: [[number, number], [number, number]], dt = STEP): PhysEv[] {
     const ev: PhysEv[] = [];
     const p = this.puck;
+    this.t += dt;
     for (let i = 0; i < 2; i++) {
+      if (this.ghost[i] > 0) this.ghost[i] -= dt;
       const m = this.m[i];
       m.px = m.x;
       m.py = m.y;
@@ -145,10 +170,10 @@ export class Table {
       p.y += p.vy * h;
       p.vx *= fr;
       p.vy *= fr;
-      for (let i = 0; i < 2; i++) this.collideMallet(i as Side, ev);
+      for (let i = 0; i < 2; i++) if (this.ghost[i] <= 0) this.collideMallet(i as Side, ev);
       this.collideWalls(ev);
       // pinned against a rail by a mallet: the rail wins, the mallet gives way
-      for (let i = 0; i < 2; i++) this.unpin(i as Side);
+      for (let i = 0; i < 2; i++) if (this.ghost[i] <= 0) this.unpin(i as Side);
       const g = this.goalCheck();
       if (g !== null) {
         ev.push({ t: "goal", scorer: g, speed: Math.hypot(p.vx, p.vy), x: p.x });
@@ -158,12 +183,48 @@ export class Table {
     }
     // air cushion: a dead puck wedged in a corner drifts gently back out (like on a real table)
     if (p.live) this.cornerDrift(dt);
+    // jam protection: a puck rattling (or held) between a mallet and a rail shoots back out
+    if (p.live) for (let i = 0; i < 2; i++) this.jamCheck(i as Side, ev);
     // the mallets' real velocity this step (after any give-way), for the next step's collisions
     for (const m of this.m) {
       m.vx = (m.x - m.px) / dt;
       m.vy = (m.y - m.py) / dt;
     }
     return ev;
+  }
+
+  /** How far the puck's edge is from the nearest rail (slot openings don't count as rail). */
+  private railGap(): number {
+    const p = this.puck;
+    const inSlot = Math.abs(p.x - 0.5) < GOAL_W / 2;
+    const side = Math.min(p.x - PUCK_R, 1 - PUCK_R - p.x);
+    const end = inSlot ? Infinity : Math.min(p.y - PUCK_R, this.L - PUCK_R - p.y);
+    return Math.min(side, end);
+  }
+
+  private jamCheck(i: Side, ev: PhysEv[]): void {
+    const p = this.puck;
+    const m = this.m[i];
+    const hits = this.jamHits[i];
+    while (hits.length && this.t - hits[0] > JAM_WINDOW) hits.shift();
+    const touching = Math.hypot(p.x - m.x, p.y - m.y) < PUCK_R + MALLET_R + 0.006;
+    const railed = this.railGap() < 0.03;
+    this.holdT[i] = touching && railed ? this.holdT[i] + STEP : 0;
+    if (hits.length < JAM_HITS && this.holdT[i] < JAM_HOLD) return;
+    // shoot it out toward the middle of the other half
+    const tx = 0.5;
+    const ty = i === 0 ? this.L * 0.3 : this.L * 0.7;
+    let dx = tx - p.x;
+    let dy = ty - p.y;
+    const d = Math.hypot(dx, dy) || 1;
+    dx /= d;
+    dy /= d;
+    p.vx = dx * KICK_SPEED;
+    p.vy = dy * KICK_SPEED;
+    this.ghost[i] = KICK_GHOST;
+    this.jamHits[i] = [];
+    this.holdT[i] = 0;
+    ev.push({ t: "kick", side: i, x: p.x, y: p.y });
   }
 
   private cornerDrift(dt: number): void {
@@ -206,6 +267,7 @@ export class Table {
       this.cap();
       this.lastTouch = i;
       ev.push({ t: "hit", side: i, speed: -vn, x: m.x + nx * MALLET_R, y: m.y + ny * MALLET_R });
+      if (this.railGap() < 0.04) this.jamHits[i].push(this.t);
     }
   }
 

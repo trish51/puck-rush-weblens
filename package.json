@@ -20,8 +20,8 @@
     "vite-plugin-singlefile": "^2.3.0"
   },
   "dependencies": {
-    "@fontsource/russo-one": "^5.3.0",
-    "@fontsource/titillium-web": "^5.3.0",
+    "@fontsource/bungee": "^5.3.0",
+    "@fontsource/saira": "^5.3.0",
     "@snap/web-lens-api": "0.1.2"
   }
 }

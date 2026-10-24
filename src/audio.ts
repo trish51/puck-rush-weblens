@@ -139,6 +139,18 @@ export const sfx = {
   best(): void {
     [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.14, 0.11, "square", 0.7 + i * 0.07));
   },
+  /** a new opponent: a rising whoosh and a stab */
+  vs(): void {
+    if (!ok() || !noise) return;
+    thock(0.25, 900, 0.45, 0.6);
+    tone(220, 0.35, 0.07, "sawtooth", 0, 880);
+    [392, 523].forEach((f, i) => tone(f, 0.14, 0.1, "square", 0.32 + i * 0.09));
+  },
+  /** the puck shooting out of a jam */
+  kick(): void {
+    tone(300, 0.12, 0.09, "triangle", 0, 900);
+    thock(0.18, 1800, 0.08, 2);
+  },
   click(): void {
     tone(900, 0.04, 0.06, "square");
   },

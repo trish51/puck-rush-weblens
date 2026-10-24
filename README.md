@@ -7,10 +7,11 @@ Work in progress: the gameplay is in, the look comes next.
 ## How it plays
 
 - **Drag anywhere** to move your mallet around your half of the table.
-- Hit the puck through the **slot at the top**. Every goal levels the bot up: a new character takes over, faster, sharper and quicker to react.
+- Hit the puck through the **glowing slot at the top**.
+- Beat each opponent to face the next: **PIP** and **DASH** need one goal each, then two, three and finally four for **NOVA**, the champion. Dots under the opponent's name show how many you still need, and every new opponent arrives with a VS entrance in their own colour.
 - Every goal against you costs a **life**. Lose all 3 and the game is over. Your score is the number of goals you scored.
-- After each goal, the puck is served to whoever conceded.
-- Score 5, 10 and 20 goals in one game to unlock new mallet and puck designs.
+- After each goal, the puck is served to whoever conceded. A puck jammed between a mallet and a rail shoots back out.
+- Score 5, 10 and 20 goals in one game to unlock new mallet and puck designs (Comet, Gold Rush, Galaxy; Neon, Flame, Starburst).
 
 ## Snapchat Web Lens APIs
 
@@ -24,9 +25,10 @@ Work in progress: the gameplay is in, the look comes next.
 npm install
 npm run dev              # dev server (dev URL flags: ?debug ?god ?autoplay ?bot=N ?lives=N ?fresh ?noface ?standin ?carousel)
 npm run build && npm test  # headless end-to-end test of the Lens build
-npm run sim              # headless physics and bot-ladder checks
+npm run sim              # headless physics, jam, bot-ladder and save-rate checks
+node scripts/combos.mjs  # every opponent x mallet x puck on 7 screen sizes (after preview:single)
 npm run preview:single   # single-file playable preview (dist-preview/index.html)
 npm run zip              # the Lens zip to upload
 ```
 
-`src/config.ts` holds the `DEBUG` switch. Dev tools are compiled out of the Lens build.
+`src/config.ts` holds the `DEBUG` switch. Test builds (dev server and the single-file preview) have a **DEV** switch in the corner: unlock every design, start at any level, endless lives, and score or concede on demand. Dev tools, including that switch, are compiled out of the Lens build.

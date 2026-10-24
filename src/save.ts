@@ -22,8 +22,8 @@ export const fresh = (): Save => ({
   best: 0,
   boardSent: false,
   stats: { games: 0, goals: 0, conceded: 0, topLevel: 1 },
-  unlocked: { mallets: ["classic"], pucks: ["classic"] },
-  selected: { mallet: "classic", puck: "classic" },
+  unlocked: { mallets: ["classic"], pucks: ["ice"] },
+  selected: { mallet: "classic", puck: "ice" },
   settings: { muted: false, haptics: true },
   flags: { dragHint: false, seenHelp: false, seenStyle: false },
 });
@@ -54,7 +54,7 @@ export async function loadSave(ignore: boolean): Promise<void> {
   }
   unlockByBest();
   if (!save.unlocked.mallets.includes(save.selected.mallet)) save.selected.mallet = "classic";
-  if (!save.unlocked.pucks.includes(save.selected.puck)) save.selected.puck = "classic";
+  if (!save.unlocked.pucks.includes(save.selected.puck)) save.selected.puck = "ice";
   ready = true;
   if (dirty) void persist(); // something changed while the read was in flight
 }

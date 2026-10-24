@@ -3,7 +3,7 @@
 // sims (scripts/sim.mjs) run it flat out.
 import { Table, STEP, type PhysEv, type Side } from "./physics";
 import { Bot, mulberry32, type Rng } from "./bot";
-import { botSkill } from "./bots";
+import { botSkill, goalsNeeded } from "./bots";
 
 export const LIVES = 3;
 /** your mallet chases your finger: exponential smoothing rate (1/s) and top speed (widths/s) */
@@ -13,10 +13,14 @@ export const PLAYER_MAX = 9;
 export const GOAL_PAUSE = 1.5;
 /** the puck drops onto the table this long before it can be hit (s) */
 export const SERVE_DROP = 0.45;
+/** extra pause after a goal that brings in a new opponent (their intro plays) (s) */
+export const LEVEL_INTRO = 1.6;
 
 export type MatchEv =
   | PhysEv
   | { t: "levelup"; level: number }
+  /** you scored but stay at this level: have / need goals against this opponent */
+  | { t: "progress"; have: number; need: number }
   | { t: "life"; lives: number }
   | { t: "serve"; to: Side }
   | { t: "live" }
@@ -40,6 +44,8 @@ export class Match {
   auto: Bot | null;
   level: number;
   goals = 0;
+  /** goals scored against the current opponent */
+  levelGoals = 0;
   lives: number;
   conceded = 0;
   phase: Phase = "idle";
@@ -152,9 +158,15 @@ export class Match {
     if (scorer === 0) {
       this.goals++;
       this.bestShot = Math.max(this.bestShot, speed);
-      this.level++;
-      this.bot.setSkill(botSkill(this.level));
-      out.push({ t: "levelup", level: this.level });
+      this.levelGoals++;
+      const need = goalsNeeded(this.level);
+      if (this.levelGoals >= need) {
+        this.level++;
+        this.levelGoals = 0;
+        this.phaseT = GOAL_PAUSE + LEVEL_INTRO; // room for the next opponent's intro
+        this.bot.setSkill(botSkill(this.level));
+        out.push({ t: "levelup", level: this.level });
+      } else out.push({ t: "progress", have: this.levelGoals, need });
     } else {
       this.conceded++;
       if (!this.god) this.lives--;

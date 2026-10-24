@@ -78,11 +78,12 @@ for (const sel of [".logo .l1", ".logo .l2", ".tagline", "#playBtn", "#styleBtn"
 await shot("01-home");
 ok(await page.locator("#boardBtn").isDisabled(), "Leaderboard is locked before any score has been sent");
 
-// ---- the table plays itself behind the menus ----
+// ---- home: a calm table, your mallet parked, PLAY at centre ice ----
 const d0 = await M();
-await wait(1500);
-const d1 = await M();
-ok(Math.hypot(d1.bx - d0.bx, d1.by - d0.by) + Math.hypot(d1.mx - d0.mx, d1.my - d0.my) > 0.02, "the home screen shows a live demo game");
+ok(!d0.live && Math.abs(d0.mx - 0.5) < 0.01, "home: your mallet waits in your half, no puck");
+const pb = await page.locator("#playBtn").boundingBox();
+const midY = await page.evaluate(() => { const l = window.__pr.lay; return l.oy + (l.L / 2) * l.s; });
+ok(Math.abs(pb.y + pb.height / 2 - midY) < 2, "PLAY sits on the centre spot");
 const t = await page.evaluate(() => { const l = window.__pr.lay; return { ox: l.ox, w: l.w, L: l.L }; });
 ok(t.ox < 30 && t.L >= 1.6 && t.L <= 2.25, `the table fills the screen (side rail ${Math.round(t.ox)} px, length ${t.L.toFixed(2)})`);
 
@@ -95,10 +96,16 @@ await page.locator("#helpClose").click();
 await wait(200);
 ok(await state() === "home", "Got it! goes back home");
 
-// ---- first PLAY ever: the drag hint, before play starts ----
+// ---- first PLAY ever: the opponent's entrance, then the drag hint, before play starts ----
 await page.locator("#playBtn").click();
-await wait(300);
-ok(await state() === "ready" && await page.locator("#dragHint").isVisible(), "the first game opens with the drag hint");
+await wait(400);
+ok(await state() === "intro" && await page.locator("#vs").isVisible(), "PLAY opens with the first opponent's VS entrance");
+ok((await page.locator("#vsLv").textContent()) === "LEVEL 1" && (await page.locator("#vsName").textContent()) === "PIP", "VS: LEVEL 1, PIP");
+ok((await page.locator("#vsQuota").textContent()).includes("Score 1 goal"), "VS: says how many goals beat this opponent");
+ok(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--opp").trim().toLowerCase()) === "#2fe0c8", "the HUD takes the opponent's colour");
+await shot("03-vs");
+await page.waitForFunction(() => window.__pr.state === "ready", null, { timeout: 4000 });
+ok(await page.locator("#dragHint").isVisible(), "then the drag hint (first game only)");
 let m = await M();
 ok(!m.live && m.phase === "idle", "no puck while the hint is up");
 const hb = await page.locator("#dragHint p").boundingBox();
@@ -106,7 +113,7 @@ await page.evaluate(() => window.__pr.finger(0.25, window.__pr.match.T.L * 0.85)
 await wait(500);
 m = await M();
 ok(m.mx < 0.33, `you can already drag while the hint shows (mallet x ${m.mx.toFixed(2)})`);
-await shot("03-drag-hint");
+await shot("04-drag-hint");
 await page.waitForFunction(() => document.getElementById("dragHint").classList.contains("fade"), null, { timeout: 4000 });
 const hb2 = await page.locator("#dragHint p").boundingBox();
 ok(hb2 && Math.abs(hb2.y - hb.y) < 1 && Math.abs(hb2.height - hb.height) < 1, "the hint fades in place (no layout jump)");
@@ -119,6 +126,8 @@ m = await M();
 ok(m.py > m.L / 2, "the first puck is served to you");
 
 // ---- the mallet follows the finger, smoothed, and stays in your half ----
+// (the bot is parked and the puck sits still in its half meanwhile, out of your reach)
+await page.evaluate(() => { const m = window.__pr.match; const b = m.bot; b._update = b.update; b.update = () => [0.15, 0.12]; const T = m.T; T.puck.x = 0.85; T.puck.y = T.L * 0.3; T.puck.vx = 0; T.puck.vy = 0; });
 await page.evaluate(() => window.__pr.finger(0.8, 0.2));
 await wait(16);
 m = await M();
@@ -144,28 +153,46 @@ ok(Math.abs(m.mx - tx) < 0.03, `dragging moves the mallet to the finger (${m.mx.
 await page.mouse.up();
 
 // ---- the rail outside the slot is solid; a goal only counts through the slot ----
+// (the bot is parked in a corner meanwhile, so these test only the rails and posts)
 await page.evaluate(() => { const T = window.__pr.match.T; T.puck.x = 0.12; T.puck.y = 0.3; T.puck.vx = 0; T.puck.vy = -3; });
 await wait(350);
 m = await M();
-ok(m.goals === 0 && m.phase === "live", "a shot at the rail beside the slot bounces back (no goal)");
+ok(m.goals === 0 && m.phase === "live", `a shot at the rail beside the slot bounces back (no goal)`);
 await page.evaluate(() => { const T = window.__pr.match.T; T.puck.x = 0.5 + 0.19 + 0.015; T.puck.y = 0.08; T.puck.vx = 0; T.puck.vy = -2.5; });
 await wait(300);
 m = await M();
 ok(m.goals === 0 && m.phase === "live", "a puck centred just outside the slot hits the post and doesn't count");
+await page.evaluate(() => { const b = window.__pr.match.bot; b.update = b._update; });
 
-// ---- you score: level up, banner, serve to the bot ----
+// ---- you score: PIP needs 1 goal, so the next opponent comes on; serve to the bot ----
+ok(await page.locator("#pips i").count() === 1, "PIP's quota: one dot");
 await score("me");
 await page.waitForFunction(() => window.__pr.match.goals === 1, null, { timeout: 2000 });
 await wait(200);
-ok((await page.locator("#bannerBig").textContent()) === "GOAL!", "GOAL! banner");
+ok((await page.locator("#bannerBig").textContent()) === "GOAL!" && (await page.locator("#bannerSmall").textContent()) === "PIP beaten!", "GOAL! banner: PIP beaten!");
 ok((await page.locator("#goalNum").textContent()) === "1", "the HUD counts your goal");
-await shot("04-goal");
-await page.waitForFunction(() => document.getElementById("bannerBig").textContent.startsWith("LEVEL"), null, { timeout: 2000 });
-ok((await page.locator("#bannerBig").textContent()) === "LEVEL 2" && (await page.locator("#botName").textContent()) === "DASH", "level-up banner: LEVEL 2, the bot is now DASH");
-await shot("05-level-up");
-await waitPhase("live");
+await shot("05-goal");
+await page.waitForFunction(() => !document.getElementById("vs").classList.contains("hidden"), null, { timeout: 2500 });
+ok((await page.locator("#vsLv").textContent()) === "LEVEL 2" && (await page.locator("#vsName").textContent()) === "DASH", "the next opponent's entrance: LEVEL 2, DASH");
+ok((await page.locator("#botName").textContent()) === "DASH" && (await page.locator("#botLv").textContent()) === "2", "the HUD now shows DASH, level 2");
+await shot("06-level-up");
+await waitPhase("live", 6000);
 m = await M();
 ok(m.py < m.L / 2 && m.level === 2, "the puck is served to the bot (it conceded)");
+
+// ---- DASH needs 1 too; RIVET needs 2: the dots fill one at a time ----
+await score("me");
+await page.waitForFunction(() => window.__pr.match.level === 3, null, { timeout: 2000 });
+await waitPhase("live", 6000);
+ok(await page.locator("#pips i").count() === 2 && await page.locator("#pips i.on").count() === 0, "RIVET's quota: two empty dots");
+await score("me");
+await page.waitForFunction(() => window.__pr.match.goals === 3, null, { timeout: 2000 });
+await wait(200);
+m = await M();
+ok(m.level === 3 && await page.locator("#pips i.on").count() === 1, "one goal against RIVET fills one dot (still level 3)");
+ok((await page.locator("#bannerSmall").textContent()) === "1 more to beat RIVET", "the banner says how many more");
+ok((await page.locator("#quotaTxt").textContent()) === "1 to beat", "the HUD says 1 to beat");
+await waitPhase("live", 4000);
 
 // ---- the bot scores: a life, served to you ----
 await score("bot");
@@ -226,18 +253,22 @@ ok(await page.locator("#styleBadge").isVisible(), "Style shows NEW after an unlo
 await page.locator("#styleBtn").click();
 await wait(250);
 await shot("08-style");
-await page.locator("#malletRow .sw").nth(1).click();
-await page.locator("#puckRow .sw").nth(1).click();
-await page.locator("#malletRow .sw").nth(2).click(); // locked: no change
+await page.locator("#malletNext").click();
+await page.locator("#puckNext").click();
 await wait(100);
-const sel = await page.evaluate(() => window.__pr.save.selected);
-ok(sel.mallet === "comet" && sel.puck === "neon", "Style selects unlocked designs and ignores locked ones");
+let sel = await page.evaluate(() => window.__pr.save.selected);
+ok(sel.mallet === "comet" && sel.puck === "neon", "Style: browsing to an unlocked design selects it");
+await page.locator("#malletNext").click(); // Gold Rush: locked at 5
+await wait(100);
+sel = await page.evaluate(() => window.__pr.save.selected);
+ok(sel.mallet === "comet" && (await page.locator("#malletState").textContent()) === "Score 10 to unlock", "Style: a locked design shows what unlocks it and isn't selected");
 await page.locator("#styleClose").click();
 
 // ---- second game: no drag hint ----
 await page.locator("#playBtn").click();
 await wait(300);
-ok(await state() === "play" && !(await page.locator("#dragHint").isVisible()), "the drag hint shows only on the very first game");
+await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 4000 });
+ok(!(await page.locator("#dragHint").isVisible()), "the drag hint shows only on the very first game");
 await page.locator("#pauseBtn").click();
 await page.locator("#quitBtn").click();
 await wait(200);
@@ -264,7 +295,7 @@ ok(fs.statSync("dist/index.html").size < 1024 * 1024, "index.html under 1 MB");
 const total = (function du(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? du(`${d}/${e.name}`) : fs.statSync(`${d}/${e.name}`).size), 0); })("dist");
 ok(total < 8 * 1024 * 1024, `dist under 8 MB (${(total / 1024).toFixed(0)} KB)`);
 const js = fs.readdirSync("dist/assets").filter((f) => f.endsWith(".js")).map((f) => fs.readFileSync(`dist/assets/${f}`, "utf8")).join("");
-ok(!/"(autoplay|standin|god)"/.test(js) && !js.includes("?debug"), "dev tools (?autoplay, ?standin, ?god) are compiled out of the Lens build");
+ok(!/"(autoplay|standin|god)"/.test(js) && !js.includes("dev-chip") && !js.includes("Endless lives"), "dev tools and the dev-mode switch are compiled out of the Lens build");
 
 await browser.close();
 console.log(failures ? `\n${failures} FAILED` : "\nall passed");
