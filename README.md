@@ -6,7 +6,7 @@ Work in progress: in testing before release.
 
 ## How it plays
 
-- **Drag anywhere** to move your mallet around your half of the table.
+- **Drag anywhere** to move your mallet around your half of the table. The mallet follows your finger's movement from where it is, so it never jumps and your thumb never covers it.
 - Hit the puck through the **glowing slot at the top**.
 - Beat each opponent to face the next: **PIP** and **DASH** need one goal each, then two, three and finally four for **NOVA**, the champion. Dots under the opponent's name show how many you still need, and every new opponent arrives with a VS entrance in their own colour.
 - Every goal against you costs a **life**. Lose all 3 and the game is over. Your score is the number of goals you scored.

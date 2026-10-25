@@ -35,47 +35,47 @@
       </div>
     </section>
 
-    <!-- HOME: the title is a neon sign; PLAY is the puck at centre ice -->
+    <!-- HOME: the title is a neon sign; PLAY is the puck at centre ice; nothing else on the table -->
     <section id="home" class="screen home">
       <div class="sign">
         <h1 class="logo" aria-label="Puck Rush"><span class="l1">PUCK</span><span class="l2">RUSH</span></h1>
         <p class="tagline">Air hockey survival</p>
       </div>
       <button id="playBtn" class="play-puck" aria-label="Play"><span>PLAY</span></button>
-      <div id="homeBest" class="home-best hidden">BEST <b id="homeBestNum">0</b></div>
       <nav class="chips">
-        <button id="helpBtn" class="chip"><i class="ico"><b>?</b></i><span class="cap">How to</span></button>
-        <button id="styleBtn" class="chip"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></i><span class="cap">Style</span><em id="styleBadge" class="badge hidden">NEW</em></button>
-        <button id="boardBtn" class="chip"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5A3.5 3.5 0 0 1 16.5 11M12 13v4M8.5 20h7l-.8-3H9.3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg></i><span class="cap">Ranks</span><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="2.6" fill="none"/></svg></button>
-        <button id="muteBtn" class="chip" aria-label="Sound on or off"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path class="cross" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></i><span class="cap">Sound</span></button>
+        <button id="helpBtn" class="chip" aria-label="How to play"><i class="ico"><b>?</b></i></button>
+        <button id="styleBtn" class="chip" aria-label="Style: mallet and puck designs"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c-4.9 0-8.8 3.7-8.8 8.4 0 4.6 3.7 8.2 8.3 8.2 1.4 0 2.2-.8 2.2-1.9 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.9-1.8h2.2c2.6 0 4-1.8 4-4.2 0-3.4-3.8-6.1-8.8-6.1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.6" cy="11.4" r="1.5" fill="currentColor"/><circle cx="10.4" cy="7.6" r="1.5" fill="currentColor"/><circle cx="15" cy="7.8" r="1.5" fill="currentColor"/></svg></i><em id="styleBadge" class="badge hidden">NEW</em></button>
+        <button id="boardBtn" class="chip" aria-label="Leaderboard"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5A3.5 3.5 0 0 1 16.5 11M12 13v4M8.5 20h7l-.8-3H9.3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg></i><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="2.6" fill="none"/></svg></button>
+        <button id="muteBtn" class="chip" aria-label="Sound on or off"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path class="cross" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></i></button>
       </nav>
-      <div id="homeStatus" class="status-line"></div>
+      <!-- your best (the same number the leaderboard holds), with your Bitmoji -->
+      <div id="homeBest" class="pill best-pill hidden"><span id="homeFace" class="pill-face"></span><span class="k">BEST</span><b id="homeBestNum">0</b></div>
       <div id="buildTag" class="build-tag hidden"></div>
     </section>
 
-    <!-- HOW TO PLAY: callouts pointing at the real table -->
+    <!-- HOW TO PLAY: numbered callouts pointing at the real table -->
     <section id="help" class="screen coach hidden">
-      <div class="note n-slot"><i class="arrow up"></i><p><b>Score</b> through the glowing slot</p></div>
-      <div class="note n-opp"><p>Score enough goals to <b>beat each opponent</b>. The dots show how many.</p><i class="arrow down"></i></div>
-      <div class="note n-lives"><p>Each goal against you costs a <b>life</b>. Lose 3 and it's over.</p><i class="arrow down"></i></div>
-      <div class="note n-drag"><p><b>Drag anywhere</b> to move your mallet around your half</p><i class="arrow down"></i></div>
-      <button id="helpClose" class="chip go"><i class="ico"><b>OK</b></i><span class="cap">Got it</span></button>
+      <div class="note n-drag"><p><i class="num">4</i><b>Drag anywhere</b> to move your mallet around your half</p><i class="arrow right"></i></div>
+      <div class="note n-slot"><i class="arrow up"></i><p><i class="num">1</i><b>Score</b> through the glowing slot</p></div>
+      <div class="note n-opp"><p><i class="num">2</i>Score enough goals to <b>beat each opponent</b></p><i class="arrow down"></i></div>
+      <div class="note n-lives"><i class="arrow up"></i><p><i class="num">3</i>Each goal against you costs a <b>life</b>. Lose all 3 and it's over.</p></div>
+      <button id="helpClose" class="chip go" aria-label="OK"><i class="ico"><b>OK</b></i></button>
     </section>
 
     <!-- STYLE: your mallet and puck, shown big on the table -->
     <section id="style" class="screen locker hidden">
       <div class="locker-title">STYLE</div>
-      <div class="pick p-puck">
-        <button id="puckPrev" class="chip arrow-chip" aria-label="Previous puck"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
-        <div class="pick-info"><b id="puckName">Ice</b><span id="puckState">PUCK</span></div>
-        <button id="puckNext" class="chip arrow-chip" aria-label="Next puck"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
-      </div>
       <div class="pick p-mallet">
-        <button id="malletPrev" class="chip arrow-chip" aria-label="Previous mallet"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
-        <div class="pick-info"><b id="malletName">Classic</b><span id="malletState">MALLET</span></div>
-        <button id="malletNext" class="chip arrow-chip" aria-label="Next mallet"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
+        <button id="malletPrev" class="nudge prev" aria-label="Previous mallet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="malletNext" class="nudge next" aria-label="Next mallet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="pick-info"><b id="malletName">Classic</b><span id="malletState" class="pill">MALLET · SELECTED</span></div>
       </div>
-      <button id="styleClose" class="chip go"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span class="cap">Done</span></button>
+      <div class="pick p-puck">
+        <button id="puckPrev" class="nudge prev" aria-label="Previous puck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="puckNext" class="nudge next" aria-label="Next puck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="pick-info"><b id="puckName">Ice</b><span id="puckState" class="pill">PUCK · SELECTED</span></div>
+      </div>
+      <button id="styleClose" class="chip go" aria-label="Done"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
     </section>
 
     <!-- VS: each new opponent's entrance, in their colour -->
@@ -102,35 +102,32 @@
     <!-- PAUSED -->
     <section id="pause" class="screen pause hidden">
       <div class="neon-word">PAUSED</div>
-      <button id="resumeBtn" class="play-puck small" aria-label="Resume"><span>GO</span></button>
+      <button id="resumeBtn" class="play-puck" aria-label="Resume"><span>RESUME</span></button>
       <nav class="chips">
-        <button id="quitBtn" class="chip"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 5l8 6.5M7 10v9h10v-9" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span class="cap">Home</span></button>
+        <button id="quitBtn" class="chip" aria-label="Home"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 5l8 6.5M7 10v9h10v-9" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
       </nav>
     </section>
 
-    <!-- GAME OVER: a scoreboard drops over the opponent's half; your buttons sit in yours -->
+    <!-- GAME OVER: the result floats over the opponent's half like the home sign; RETRY sits at centre ice -->
     <section id="over" class="screen over hidden">
-      <div class="board">
-        <div class="board-head">
+      <div class="result">
+        <div id="overTitle" class="result-title">GAME OVER</div>
+        <div class="result-row">
           <div id="overFace" class="over-face"></div>
-          <div class="head-txt">
-            <div id="overTitle" class="board-title">GAME OVER</div>
-            <div id="overBest" class="over-best">BEST <b>0</b></div>
-          </div>
+          <div class="digits"><b id="overScore">0</b><span>GOALS</span></div>
         </div>
-        <div class="digits"><b id="overScore">0</b><span>GOALS</span></div>
+        <div id="overBest" class="pill best-pill">BEST <b>0</b></div>
         <div id="overBeaten" class="beaten"></div>
         <div id="overUnlock" class="over-unlock hidden"></div>
-        <div id="overStatus" class="status-line"></div>
       </div>
-      <button id="retryBtn" class="play-puck" aria-label="Play again"><span>AGAIN</span></button>
+      <button id="retryBtn" class="play-puck" aria-label="Retry"><span>RETRY</span></button>
       <nav class="chips">
-        <button id="overHomeBtn" class="chip"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 5l8 6.5M7 10v9h10v-9" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span class="cap">Home</span></button>
-        <button id="overStyleBtn" class="chip"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></i><span class="cap">Style</span></button>
-        <button id="overBoardBtn" class="chip"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5A3.5 3.5 0 0 1 16.5 11M12 13v4M8.5 20h7l-.8-3H9.3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg></i><span class="cap">Ranks</span><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="2.6" fill="none"/></svg></button>
+        <button id="overHomeBtn" class="chip" aria-label="Home"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 5l8 6.5M7 10v9h10v-9" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
+        <button id="overBoardBtn" class="chip" aria-label="Leaderboard"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5A3.5 3.5 0 0 1 16.5 11M12 13v4M8.5 20h7l-.8-3H9.3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg></i><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="2.6" fill="none"/></svg></button>
       </nav>
     </section>
 
+    <div id="toast" class="toast hidden" role="status"></div>
     <div id="carouselOverlay" class="carousel-overlay hidden" aria-hidden="true"><i class="t"></i><i class="l"></i><i class="b"></i></div>
     <script type="module" src="./src/main.ts"></script>
   </body>

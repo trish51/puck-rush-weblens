@@ -6,7 +6,7 @@ import "@fontsource/saira/latin-700.css";
 import "@fontsource/saira/latin-800.css";
 import "./style.css";
 import { Match, SERVE_DROP, LIVES, type MatchEv } from "./match";
-import { MAX_PUCK, Table } from "./physics";
+import { MAX_PUCK, MALLET_R, PUCK_R, Table } from "./physics";
 import { Renderer, hexRgb, type Layout } from "./render";
 import { BOTS, botChar, botName, goalsNeeded } from "./bots";
 import { MALLETS, PUCKS, mallet as malletStyle, puck as puckStyle, nextMilestone } from "./cosmetics";
@@ -28,21 +28,38 @@ const SCREENS: Record<State, string[]> = {
 
 const R = new Renderer($("game") as HTMLCanvasElement);
 let lay: Layout;
-/** the game on the table (on the menus: an idle table with your mallet parked) */
+/** the game on the table (on the menus: an empty table) */
 let match: Match;
 let inGame = false;
+/** the opponent shown on the table and in the HUD: it changes over during their VS entrance,
+ *  a moment after match.level has already moved on */
+let shownLevel = 1;
 /** bumps on every new game: stale timers check it */
 let gameId = 0;
 let face: HTMLImageElement | null = null;
 let hintT = 0;
 let introT = 0;
+let introEnd = 0;
 let introThen: (() => void) | null = null;
 let pausedFrom: State = "play";
 const HINT_SHOW = 2.6;
 const HINT_FADE = 0.45;
-const VS_TIME = 2.1;
-/** where your mallet waits on the menus */
+/** VS entrance: slide in, hold (longer at the start of a game, so it can be read), slide out (s) */
+const VS_IN = 0.42;
+const VS_HOLD_START = 3.0;
+const VS_HOLD_NEXT = 2.0;
+const VS_OUT = 0.4;
+/** the opponent changes over this long into their entrance, once the bands are across (s) */
+const VS_SWAP = 0.35;
+/** where your mallet starts a game */
 const PARK = 0.3;
+/** How to: your mallet on the table, to the right so the callout can point straight at it */
+const HELP_X = 0.72;
+const HELP_FROM_END = 0.22;
+/** Style: preview scales */
+const MALLET_PREVIEW = 1.7;
+const PUCK_PREVIEW = 1.5;
+const styleY = { mallet: 0.36, puck: 0.64 };
 
 // ------------------------------------------------------------------ dev mode (test builds only)
 // A switch in the corner of the test build: unlock every design, start at any level, endless lives,
@@ -68,9 +85,12 @@ function resize(): void {
   root.setProperty("--rail", `${lay.ox}px`);
   root.setProperty("--s", `${lay.s}px`);
   root.setProperty("--hint-y", y(lay.L * 0.8));
-  root.setProperty("--park", y(lay.L - PARK));
-  root.setProperty("--py", y(lay.L * 0.33));
-  root.setProperty("--my", y(lay.L * 0.6));
+  root.setProperty("--my", y(lay.L * styleY.mallet));
+  root.setProperty("--py", y(lay.L * styleY.puck));
+  root.setProperty("--mr", `${MALLET_R * MALLET_PREVIEW * lay.s + 4}px`);
+  root.setProperty("--pr", `${PUCK_R * PUCK_PREVIEW * lay.s + 6}px`);
+  root.setProperty("--hx", `${lay.ox + (HELP_X - MALLET_R) * lay.s - 6}px`);
+  root.setProperty("--hy", y(lay.L - HELP_FROM_END));
 }
 window.addEventListener("resize", resize);
 
@@ -82,10 +102,11 @@ function setState(s: State): void {
   document.body.dataset.state = s;
 }
 
-/** An idle table for the menus: your mallet parked in your half, no puck. */
+/** An empty table for the menus. */
 function idleTable(): void {
   inGame = false;
   match = new Match(lay.L, { level: 1 });
+  shownLevel = 1;
   match.T.m[0].x = 0.5;
   match.T.m[0].y = lay.L - PARK;
   match.T.m[1].y = 0.22;
@@ -104,9 +125,20 @@ function goHome(): void {
 function renderHome(): void {
   $("homeBestNum").textContent = String(save.best);
   $("homeBest").classList.toggle("hidden", save.best <= 0);
+  const hf = $("homeFace");
+  if (face && !hf.firstChild) hf.appendChild(face.cloneNode() as HTMLImageElement);
   $("muteBtn").classList.toggle("off", isMuted());
   $("styleBadge").classList.toggle("hidden", save.flags.seenStyle || (save.unlocked.mallets.length <= 1 && save.unlocked.pucks.length <= 1));
   boardButtons();
+}
+
+let toastTimer = 0;
+function toast(msg: string, ms = 2600): void {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el.classList.add("hidden"), ms);
 }
 
 // ------------------------------------------------------------------ the opponent's look
@@ -150,7 +182,9 @@ async function play(): Promise<void> {
   match = new Match(lay.L, { level, lives: dev.lives, god: dev.god || (devOn() && devState.infinite), autoLevel: dev.autoplay ? 6 : undefined });
   match.T.m[0].y = lay.L - PARK;
   match.finger = [0.5, lay.L - PARK];
-  setOpp(match.level);
+  drag = null;
+  shownLevel = match.level;
+  setOpp(shownLevel);
   hud();
   hearts(false);
   $("banner").classList.add("hidden");
@@ -173,10 +207,13 @@ function startPlay(): void {
   handle(match.start());
 }
 
-/** The VS screen for the opponent at this level. With `then`, the game waits for it (game start). */
+/** The VS entrance for the opponent at this level. With `then`, the game waits for it (game
+ *  start); without, it plays over the pause after a goal and the opponent changes over during it. */
 function intro(level: number, then?: () => void): void {
   const b = botChar(level);
-  setOpp(level);
+  const root = document.documentElement.style;
+  root.setProperty("--opp", b.color);
+  root.setProperty("--opp-rgb", hexRgb(b.color));
   ($("vsMed") as HTMLImageElement).src = medal(level, 184);
   $("vsLv").textContent = `LEVEL ${level}`;
   $("vsName").textContent = botName(level);
@@ -188,39 +225,51 @@ function intro(level: number, then?: () => void): void {
   if (face) vf.appendChild(face.cloneNode() as HTMLImageElement);
   $("vsLives").innerHTML = livesHtml();
   const el = $("vs");
-  el.classList.remove("hidden");
-  restartAnim(el, "play");
+  el.classList.remove("hidden", "in", "out");
+  void el.offsetWidth;
+  el.classList.add("in");
   sfx.vs();
+  const hold = then ? VS_HOLD_START : VS_HOLD_NEXT;
   const id = gameId;
-  window.setTimeout(() => {
-    if (id === gameId) el.classList.add("hidden");
-  }, VS_TIME * 1000);
+  window.setTimeout(() => id === gameId && el.classList.add("out"), (VS_IN + hold) * 1000);
+  window.setTimeout(() => id === gameId && el.classList.add("hidden"), (VS_IN + hold + VS_OUT + 0.15) * 1000);
   if (then) {
     introT = 0;
+    introEnd = VS_IN + hold + VS_OUT - 0.25;
     introThen = then;
     setState("intro");
+  } else {
+    window.setTimeout(() => {
+      if (id !== gameId) return;
+      // the new opponent takes the table as the bands cross it
+      shownLevel = level;
+      setOpp(level);
+      hud();
+      R.burst(match.T.m[1].x, match.T.m[1].y, b.color, 0.2);
+    }, VS_SWAP * 1000);
   }
 }
 
 function hud(): void {
   $("goalNum").textContent = String(match.goals);
-  $("botLv").textContent = String(match.level);
-  $("botName").textContent = botName(match.level);
+  $("botLv").textContent = String(shownLevel);
+  $("botName").textContent = botName(shownLevel);
   pips(false);
 }
 
 /** The opponent's goal quota as dots: filled for each goal you've scored against them. */
 function pips(pop: boolean): void {
-  const need = goalsNeeded(match.level);
+  const need = goalsNeeded(shownLevel);
+  const have = shownLevel === match.level ? match.levelGoals : need;
   const el = $("pips");
   if (el.children.length !== need) el.innerHTML = "<i></i>".repeat(need);
   [...el.children].forEach((p, i) => {
-    const on = i < match.levelGoals;
+    const on = i < have;
     if (pop && on && !p.classList.contains("on")) restartAnim(p as HTMLElement, "pop");
     p.classList.toggle("on", on);
   });
-  const left = need - match.levelGoals;
-  $("quotaTxt").textContent = left === 1 ? "1 to beat" : `${left} to beat`;
+  const left = need - have;
+  $("quotaTxt").textContent = left <= 0 ? "beaten!" : left === 1 ? "1 to beat" : `${left} to beat`;
 }
 
 const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.2 0 3.6 1.2 5.2 3 1.6-1.8 3-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>`;
@@ -273,7 +322,7 @@ function handle(evs: MatchEv[]): void {
       case "hit": {
         const k = Math.min(1, e.speed / MAX_PUCK);
         sfx.hit(k);
-        if (k > 0.45) R.burst(e.x, e.y, e.side === 0 ? "#ff3355" : botChar(match.level).color, 0.08 + k * 0.08);
+        if (k > 0.45) R.burst(e.x, e.y, e.side === 0 ? "#ff3355" : botChar(shownLevel).color, 0.08 + k * 0.08);
         if (e.side === 0) buzz(k > 0.5 ? 14 : 8, hap);
         break;
       }
@@ -304,18 +353,12 @@ function handle(evs: MatchEv[]): void {
         break;
       case "levelup": {
         const lv = e.level;
-        const beaten = botName(lv - 1);
         sfx.goalFor();
         buzz([40, 30, 60], hap);
         bumpScore();
-        // the last dot fills, then the new opponent comes on
-        const el = $("pips");
-        [...el.children].forEach((p) => p.classList.add("on"));
-        banner("GOAL!", `${beaten} beaten!`, "good");
-        later(1050, () => {
-          intro(lv);
-          hud();
-        });
+        pips(true); // the last dot fills (the opponent on show is still the one you just beat)
+        banner("GOAL!", `${botName(lv - 1)} beaten!`, "good");
+        later(900, () => intro(lv));
         break;
       }
       case "life":
@@ -341,8 +384,9 @@ function bumpScore(): void {
 }
 
 function gameOver(): void {
-  stopAll(); // nothing keeps playing over the card
+  stopAll(); // nothing keeps playing over the result
   inGame = false;
+  drag = null;
   const g = match.goals;
   const prev = save.best;
   const isBest = g > prev;
@@ -356,7 +400,7 @@ function gameOver(): void {
   if (news.length) save.flags.seenStyle = false;
   void persist();
   // leaderboard: the best score, every game over (the board keeps each player's best-ever)
-  sendBest("overStatus");
+  sendBest();
 
   const of = $("overFace");
   of.innerHTML = "";
@@ -364,22 +408,22 @@ function gameOver(): void {
   countUp($("overScore"), g, 650);
   const best = $("overBest");
   best.classList.toggle("new", isBest);
-  best.innerHTML = isBest ? (prev > 0 ? `NEW BEST! <s>was ${prev}</s>` : "YOUR FIRST BEST!") : `BEST <b>${save.best}</b>`;
+  best.innerHTML = isBest ? (prev > 0 ? `NEW BEST <b>${g}</b> <s>was ${prev}</s>` : `FIRST BEST <b>${g}</b>`) : `BEST <b>${save.best}</b>`;
   // the opponents you beat, then the one who knocked you out
-  const bt = $("overBeaten");
   let h = "";
-  for (let lv = 1; lv < match.level; lv++) h += `<img src="${medal(lv, 56)}" alt="${botName(lv)} beaten" />`;
-  h += `${match.level > 1 ? `<span class="sep">·</span>` : ""}<span>Knocked out by</span><img class="ko" src="${medal(match.level, 56)}" alt="" /><span>${botName(match.level)}</span>`;
-  bt.innerHTML = h;
+  for (let lv = 1; lv < match.level; lv++) h += `<img src="${medal(lv, 52)}" alt="${botName(lv)} beaten" />`;
+  h += `${match.level > 1 ? `<span class="sep">·</span>` : ""}<span>Knocked out by</span><img class="ko" src="${medal(match.level, 52)}" alt="" /><span>${botName(match.level)}</span>`;
+  $("overBeaten").innerHTML = h;
   const un = $("overUnlock");
   const nm = nextMilestone(save.best);
-  if (news.length) un.innerHTML = `Unlocked: <b>${news.join(" &amp; ")}</b>! Try it in Style.`;
+  un.classList.toggle("got", news.length > 0);
+  if (news.length) un.textContent = "New designs unlocked! Find them in Style.";
   else if (nm !== undefined) un.innerHTML = `Score <b>${nm}</b> in one game to unlock new designs`;
   un.classList.toggle("hidden", !news.length && nm === undefined);
   const t = $("overTitle");
   t.textContent = isBest && prev > 0 ? "NEW RECORD!" : "GAME OVER";
   t.classList.toggle("record", isBest && prev > 0);
-  $("overStatus").textContent = "";
+  boardButtons();
   setState("over");
   sfx.over();
   if (isBest && prev > 0) sfx.best();
@@ -398,7 +442,7 @@ function countUp(el: HTMLElement, to: number, ms: number): void {
 function pause(): void {
   if (state !== "play" && state !== "ready" && state !== "intro") return;
   pausedFrom = state;
-  activePointer = null;
+  drag = null;
   setState("paused");
 }
 
@@ -415,10 +459,10 @@ function boardButtons(): void {
 }
 
 /** Sends the best score; the first time Snapchat accepts one, the Leaderboard unlocks. */
-function sendBest(statusId?: string): void {
+function sendBest(): void {
   if (save.best <= 0) return;
   void snap.submitBest(save.best).then((r) => {
-    if (statusId) boardStatus(r, statusId);
+    if (debugOn) boardDebug(r);
     if (r.ok && !save.boardSent) {
       save.boardSent = true;
       void persist();
@@ -427,18 +471,16 @@ function sendBest(statusId?: string): void {
   });
 }
 
-/** Release builds: only "Leaderboard best: N" when Snapchat confirms it, never an error code. */
-function boardStatus(r: snap.SubmitResult, id: string): void {
-  const el = $(id);
-  if (debugOn) el.textContent = r.ok ? `Leaderboard: sent ${save.best}${r.best !== undefined ? ` · best ${r.best}` : ""}` : `Leaderboard: ${r.error}${r.detail ? " · " + r.detail : ""}`;
-  else if (r.ok && r.best !== undefined) el.textContent = `Leaderboard best: ${r.best}`;
+/** Test builds with ?debug only: every leaderboard step on screen. Players never see these. */
+function boardDebug(r: snap.SubmitResult): void {
+  toast(r.ok ? `Leaderboard: sent ${save.best}${r.best !== undefined ? ` · best ${r.best}` : ""}` : `Leaderboard: ${r.error}${r.detail ? " · " + r.detail : ""}`, 5000);
 }
 
 let boardOpening = false;
-async function openLeaderboard(btnId: string, statusId: string): Promise<void> {
+async function openLeaderboard(btnId: string): Promise<void> {
   if (boardOpening || !save.boardSent) return;
   if (!snap.has("leaderboards")) {
-    $(statusId).textContent = "The leaderboard opens inside Snapchat.";
+    toast("The leaderboard opens inside Snapchat.");
     return;
   }
   boardOpening = true; // one request at a time
@@ -449,7 +491,7 @@ async function openLeaderboard(btnId: string, statusId: string): Promise<void> {
       snap.showLeaderboard(save.best),
       new Promise<snap.SubmitResult>((res) => setTimeout(() => res({ ok: false, error: "TIMEOUT" }), 12000)),
     ]);
-    if (debugOn || r.ok) boardStatus(r, statusId);
+    if (debugOn) boardDebug(r);
   } finally {
     boardOpening = false;
     btn.classList.remove("busy");
@@ -460,9 +502,8 @@ async function openLeaderboard(btnId: string, statusId: string): Promise<void> {
 
 let mIdx = 0;
 let pIdx = 0;
-let styleFrom: State = "home";
-function openStyle(from: State): void {
-  styleFrom = from;
+const LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="2.6" fill="none"/></svg>`;
+function openStyle(): void {
   mIdx = Math.max(0, MALLETS.findIndex((m) => m.id === save.selected.mallet));
   pIdx = Math.max(0, PUCKS.findIndex((p) => p.id === save.selected.puck));
   if (!save.flags.seenStyle) {
@@ -478,18 +519,18 @@ function openStyle(from: State): void {
 function renderStyle(): void {
   const m = MALLETS[mIdx];
   const p = PUCKS[pIdx];
-  const line = (el: HTMLElement, kind: "mallet" | "puck", id: string, at: number, label: string) => {
+  const line = (el: HTMLElement, kind: "mallet" | "puck", id: string, at: number) => {
     const have = owns(kind, id);
-    el.textContent = have ? (id === (kind === "mallet" ? save.selected.mallet : save.selected.puck) ? `${label} · selected` : label) : `Score ${at} to unlock`;
-    el.className = have ? "on" : "locked";
+    el.className = "pill " + (have ? "on" : "locked");
+    el.innerHTML = have ? `${kind === "mallet" ? "Mallet" : "Puck"} · selected` : `${LOCK_SVG}Score ${at} to unlock`;
   };
   $("malletName").textContent = m.name;
   $("puckName").textContent = p.name;
-  line($("malletState"), "mallet", m.id, m.at, "Mallet");
-  line($("puckState"), "puck", p.id, p.at, "Puck");
+  line($("malletState"), "mallet", m.id, m.at);
+  line($("puckState"), "puck", p.id, p.at);
 }
 
-/** Browsing picks: an unlocked design is selected as soon as it's shown. */
+/** Browsing picks: an unlocked design is selected as soon as it's shown; a locked one isn't. */
 function stepStyle(kind: "mallet" | "puck", dir: number): void {
   if (kind === "mallet") {
     mIdx = (mIdx + dir + MALLETS.length) % MALLETS.length;
@@ -502,28 +543,43 @@ function stepStyle(kind: "mallet" | "puck", dir: number): void {
   renderStyle();
 }
 
-// ------------------------------------------------------------------ input
+/** Leaving Style on a locked design falls back to the last one you own. */
+function closeStyle(): void {
+  if (!owns("mallet", save.selected.mallet)) save.selected.mallet = "classic";
+  if (!owns("puck", save.selected.puck)) save.selected.puck = "ice";
+  goHome();
+}
 
-let activePointer: number | null = null;
+// ------------------------------------------------------------------ input
+// Relative drag: wherever you touch, your mallet moves with your finger's movement from where it
+// already is. It never jumps to your finger, and your thumb doesn't cover it. At the edge of your
+// half the drag re-anchors, so moving back responds at once.
+
+let drag: { id: number; fx: number; fy: number; mx: number; my: number } | null = null;
 const isUi = (t: EventTarget | null) => t instanceof Element && !!t.closest("button, .dev-panel");
 const playing = () => state === "play" || state === "ready";
 
-function aim(e: PointerEvent): void {
-  match.finger = R.toWorld(e.clientX, e.clientY);
-}
 window.addEventListener("pointerdown", (e) => {
   unlockAudio();
-  if (!playing() || isUi(e.target)) return;
-  activePointer = e.pointerId;
-  aim(e);
+  if (!playing() || isUi(e.target) || (drag && drag.id !== e.pointerId)) return;
+  const [fx, fy] = R.toWorld(e.clientX, e.clientY);
+  const m = match.T.m[0];
+  drag = { id: e.pointerId, fx, fy, mx: m.x, my: m.y };
+  match.finger = [m.x, m.y];
 });
 window.addEventListener("pointermove", (e) => {
-  if (!playing() || e.pointerId !== activePointer) return;
-  aim(e);
+  if (!playing() || !drag || e.pointerId !== drag.id) return;
+  const [fx, fy] = R.toWorld(e.clientX, e.clientY);
+  const tx = drag.mx + (fx - drag.fx);
+  const ty = drag.my + (fy - drag.fy);
+  const [cx, cy] = match.T.clampMallet(0, tx, ty);
+  if (cx !== tx) drag.fx = fx - (cx - drag.mx);
+  if (cy !== ty) drag.fy = fy - (cy - drag.my);
+  match.finger = [cx, cy];
 });
 for (const t of ["pointerup", "pointercancel"]) {
   window.addEventListener(t, (e) => {
-    if ((e as PointerEvent).pointerId === activePointer) activePointer = null;
+    if (drag && (e as PointerEvent).pointerId === drag.id) drag = null;
   });
 }
 // no scrolling, zooming or long-press menus on the table
@@ -545,9 +601,10 @@ function onTap(id: string, fn: () => void, quiet = false): void {
 onTap("playBtn", () => void play(), true);
 onTap("retryBtn", () => void play(), true);
 onTap("overHomeBtn", goHome);
-onTap("overStyleBtn", () => openStyle("over"));
 onTap("helpBtn", () => {
   idleTable();
+  match.T.m[0].x = HELP_X;
+  match.T.m[0].y = lay.L - HELP_FROM_END;
   setOpp(1);
   hud();
   hearts(false);
@@ -560,14 +617,14 @@ onTap("helpClose", () => {
   }
   goHome();
 });
-onTap("styleBtn", () => openStyle("home"));
-onTap("styleClose", () => (styleFrom === "over" ? goHome() : goHome()));
+onTap("styleBtn", openStyle);
+onTap("styleClose", closeStyle);
 onTap("malletPrev", () => stepStyle("mallet", -1));
 onTap("malletNext", () => stepStyle("mallet", 1));
 onTap("puckPrev", () => stepStyle("puck", -1));
 onTap("puckNext", () => stepStyle("puck", 1));
-onTap("boardBtn", () => void openLeaderboard("boardBtn", "homeStatus"));
-onTap("overBoardBtn", () => void openLeaderboard("overBoardBtn", "overStatus"));
+onTap("boardBtn", () => void openLeaderboard("boardBtn"));
+onTap("overBoardBtn", () => void openLeaderboard("overBoardBtn"));
 onTap("muteBtn", () => {
   setMuted(!isMuted());
   save.settings.muted = isMuted();
@@ -601,7 +658,7 @@ function frame(t: number): void {
   last = t;
   if (state === "intro") {
     introT += dt;
-    if (introT >= VS_TIME - 0.15 && introThen) {
+    if (introT >= introEnd && introThen) {
       const f = introThen;
       introThen = null;
       f();
@@ -615,25 +672,27 @@ function frame(t: number): void {
   } else if (state === "play") {
     handle(match.tick(dt));
   }
-  const menu = state === "home" || state === "style";
+  // what's on the table: nothing on the menus and the result; your mallet alone in How to
+  const onTable = state === "intro" || state === "ready" || state === "play" || state === "paused";
   R.draw({
     T: match.T,
-    bot: botChar(match.level),
+    bot: botChar(shownLevel),
     mallet: malletStyle(save.selected.mallet),
     puck: puckStyle(save.selected.puck),
-    face: state === "style" ? null : face,
+    face,
     drop: match.phase === "drop" ? 1 - match.phaseT / SERVE_DROP : -1,
-    showPuck: inGame,
-    showBot: !menu,
-    showYou: state !== "style" && state !== "over",
+    showPuck: inGame && onTable,
+    showBot: onTable,
+    showYou: onTable || state === "help",
     dt,
   });
   if (state === "style") {
+    R.dim(0.5);
     const cx = lay.ox + lay.s / 2;
     const p = PUCKS[pIdx];
     const m = MALLETS[mIdx];
-    R.preview("puck", cx, lay.oy + lay.L * 0.33 * lay.s, 2.2, p, null, !owns("puck", p.id));
-    R.preview("mallet", cx, lay.oy + lay.L * 0.6 * lay.s, 1.6, m, face, !owns("mallet", m.id));
+    R.preview("mallet", cx, lay.oy + lay.L * styleY.mallet * lay.s, MALLET_PREVIEW, m, face, !owns("mallet", m.id));
+    R.preview("puck", cx, lay.oy + lay.L * styleY.puck * lay.s, PUCK_PREVIEW, p, null, !owns("puck", p.id));
   }
   requestAnimationFrame(frame);
 }
@@ -740,7 +799,6 @@ async function boot(): Promise<void> {
     debugTag();
   })();
   await Promise.all([saveLoad, ...fonts]);
-  if (state === "home") renderHome();
   boardButtons();
   // a best that never reached the leaderboard (offline last time, say): send it now
   if (!save.boardSent) sendBest();
@@ -748,6 +806,7 @@ async function boot(): Promise<void> {
   if (!dev.noface) img = await snap.loadBitmoji();
   if (!img && dev.standin && !dev.noface) img = await svgImage(standInSvg());
   face = img ?? (await svgImage(rookieSvg()));
+  if (state === "home") renderHome();
   (window as unknown as { __pr: unknown }).__pr = {
     ready: true,
     get state() { return state; },
@@ -756,6 +815,7 @@ async function boot(): Promise<void> {
     get lay() { return lay; },
     get faceRect() { return R.faceRect; },
     get face() { return face; },
+    get shownLevel() { return shownLevel; },
     play: () => void play(),
     /** move your finger to a world point (tests) */
     finger: (x: number, y: number) => { match.finger = [x, y]; },
@@ -764,7 +824,7 @@ async function boot(): Promise<void> {
     dev: DEV_TOOLS ? devState : undefined,
     Table: DEV_TOOLS ? Table : undefined,
     /** test builds: put a given opponent on the table mid-game (HUD and colours follow) */
-    showLevel: DEV_TOOLS ? (n: number) => { match.level = n; match.levelGoals = 0; setOpp(n); hud(); } : undefined,
+    showLevel: DEV_TOOLS ? (n: number) => { match.level = n; match.levelGoals = 0; shownLevel = n; setOpp(n); hud(); } : undefined,
     /** test builds: play an opponent's VS entrance */
     vs: DEV_TOOLS ? (n: number) => intro(n) : undefined,
   };

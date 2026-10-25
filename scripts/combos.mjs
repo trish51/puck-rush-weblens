@@ -111,7 +111,7 @@ for (const vp of VIEWPORTS) {
     check(vs.fit && inside(vs.name, vp) && inside(vs.quota, vp) && inside(vs.med, vp), `LV ${lv}: VS name, quota and medallion fit on screen`);
     check(inside(vs.face, vp) && inside(vs.you, vp), `LV ${lv}: VS "you" side fits on screen`);
     if (lv === 1 || lv === 8 || lv === 12) await shot(`vs-${lv}`);
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(2400);
   }
 
   // ---- mallet x puck x opponent on the table ----
@@ -180,6 +180,20 @@ for (const vp of VIEWPORTS) {
   for (const sel of [".n-slot p", ".n-opp p", ".n-lives p", ".n-drag p", "#helpClose"]) notes.push([sel, await box(sel)]);
   for (const [sel, b] of notes) check(inside(b, vp), `how to ${sel} on screen`);
   for (let i = 0; i < notes.length; i++) for (let j = i + 1; j < notes.length; j++) check(!overlap(notes[i][1], notes[j][1]), `how to: ${notes[i][0]} and ${notes[j][0]} don't overlap`);
+  // the drag arrow points straight at your mallet: its tip just short of the mallet, level with its centre
+  const aim = await page.evaluate(() => {
+    const a = document.querySelector(".n-drag .arrow").getBoundingClientRect();
+    const T = window.__pr.match.T, l = window.__pr.lay;
+    const [mx, my] = window.__pr.toScreen(T.m[0].x, T.m[0].y);
+    return { tip: a.right, ay: a.top + a.height / 2, left: mx - 0.085 * l.s, my, r: 0.085 * l.s };
+  });
+  check(aim.tip <= aim.left + 2 && aim.left - aim.tip < 16 && Math.abs(aim.ay - aim.my) < aim.r * 0.4, `how to: the drag arrow points at your mallet (tip ${Math.round(aim.left - aim.tip)} px short, ${Math.round(aim.ay - aim.my)} px off centre)`);
+  // the opponent and lives callouts sit the same distance from what they point at
+  const gaps = await page.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    return { opp: r("#botChip").top - r(".n-opp p").bottom, lives: r(".n-lives p").top - r("#lives").bottom };
+  });
+  check(Math.abs(gaps.opp - gaps.lives) < 14, `how to: callouts 2 and 3 are the same distance from the HUD (${Math.round(gaps.opp)} vs ${Math.round(gaps.lives)} px)`);
   await shot("help");
   await page.locator("#helpClose").click();
   await page.waitForTimeout(250);
@@ -194,7 +208,7 @@ for (const vp of VIEWPORTS) {
     for (const [sel, b] of items) check(inside(b, vp), `style ${sel} on screen (design ${i + 1})`);
     for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++) check(!overlap(items[a][1], items[b][1]), `style: ${items[a][0]} and ${items[b][0]} don't overlap`);
     // the big previews stay clear of the arrows and labels
-    const geo = await page.evaluate(() => { const l = window.__pr.lay; return { cx: l.ox + l.s / 2, py: l.oy + l.L * 0.33 * l.s, my: l.oy + l.L * 0.6 * l.s, pr: 0.05 * l.s * 2.2 * 1.05, mr: 0.085 * l.s * 1.6 * 1.05 }; });
+    const geo = await page.evaluate(() => { const l = window.__pr.lay; return { cx: l.ox + l.s / 2, py: l.oy + l.L * 0.64 * l.s, my: l.oy + l.L * 0.36 * l.s, pr: 0.05 * l.s * 1.5 * 1.05, mr: 0.085 * l.s * 1.7 * 1.05 }; });
     const puckBox = { x: geo.cx - geo.pr, y: geo.py - geo.pr, width: geo.pr * 2, height: geo.pr * 2 };
     const malBox = { x: geo.cx - geo.mr, y: geo.my - geo.mr, width: geo.mr * 2, height: geo.mr * 2 };
     for (const [sel, b] of items) {
@@ -216,11 +230,19 @@ for (const vp of VIEWPORTS) {
   await page.evaluate(() => { const m = window.__pr.match; m.goals = 12; m.level = 8; m.lives = 1; m.phase = "live"; const T = m.T; T.puck.live = true; T.puck.x = 0.5; T.puck.y = T.L + 0.03; T.puck.vy = 2; });
   await page.waitForFunction(() => window.__pr.state === "over", null, { timeout: 6000 });
   await page.waitForTimeout(900);
-  const card = await box(".board");
+  // the result's real extent (its children), not its box
+  const card = await page.evaluate(() => {
+    const rs = [...document.querySelectorAll(".result > *")].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
+    const x = Math.min(...rs.map((r) => r.left)), y = Math.min(...rs.map((r) => r.top));
+    return { x, y, width: Math.max(...rs.map((r) => r.right)) - x, height: Math.max(...rs.map((r) => r.bottom)) - y };
+  });
   const again = await box("#retryBtn");
-  for (const sel of [".board", "#retryBtn", "#overHomeBtn", "#overStyleBtn", "#overBoardBtn"]) check(inside(await box(sel), vp), `game over ${sel} on screen`);
-  check(!overlap(card, again), "game over: the scoreboard and PLAY AGAIN don't overlap");
-  const fits = await page.evaluate(() => [...document.querySelectorAll(".board *")].every((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === "inline"));
+  check(inside(card, vp), "game over: the result fits on screen");
+  for (const sel of ["#retryBtn", "#overHomeBtn", "#overBoardBtn"]) check(inside(await box(sel), vp), `game over ${sel} on screen`);
+  check(!overlap(card, { x: again.x - 14, y: again.y - 14, width: again.width + 28, height: again.height + 28 }), `game over: the result clears RETRY and its ring (${Math.round(again.y - 14 - card.y - card.height)} px)`);
+  const corner = await page.evaluate(() => [...document.querySelectorAll(".result > *, .result > * > *")].filter((e) => e.offsetParent).some((e) => { const r = e.getBoundingClientRect(); return r.left < 64 && r.top < 64 && r.width > 0; }));
+  check(!corner, "game over: nothing under the Lens close button (top left)");
+  const fits = await page.evaluate(() => [...document.querySelectorAll(".result *")].every((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === "inline"));
   check(fits, "game over: no text runs out of its box");
   await shot("over");
 

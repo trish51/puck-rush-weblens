@@ -10,7 +10,7 @@
 // build (npm run zip) compiles them out (__DEV_TOOLS__ = false), so with DEBUG = false nothing a
 // player can do turns dev mode on.
 export const DEBUG = false;
-export const BUILD = 2;
+export const BUILD = 3;
 
 declare const __DEV_TOOLS__: boolean;
 export const DEV_TOOLS = __DEV_TOOLS__;

@@ -208,6 +208,16 @@ export class Renderer {
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
+  /** Darkens the whole table (Style screen: the previews are then drawn on top, at full colour). */
+  dim(a: number): void {
+    const c = this.c;
+    c.save();
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.fillStyle = `rgba(5,7,15,${a})`;
+    c.fillRect(0, 0, this.lay.w, this.lay.h);
+    c.restore();
+  }
+
   /** Previews for the Style screen: a mallet or puck drawn big at a screen point. */
   preview(kind: "mallet" | "puck", x: number, y: number, scale: number, st: MalletStyle | PuckStyle, face: HTMLImageElement | null, locked: boolean): void {
     const c = this.c;

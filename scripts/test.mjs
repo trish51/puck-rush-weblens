@@ -80,7 +80,8 @@ ok(await page.locator("#boardBtn").isDisabled(), "Leaderboard is locked before a
 
 // ---- home: a calm table, your mallet parked, PLAY at centre ice ----
 const d0 = await M();
-ok(!d0.live && Math.abs(d0.mx - 0.5) < 0.01, "home: your mallet waits in your half, no puck");
+ok(!d0.live, "home: no puck in play");
+ok(!(await page.locator("#homeBest").isVisible()), "home: no BEST pill before a first score");
 const pb = await page.locator("#playBtn").boundingBox();
 const midY = await page.evaluate(() => { const l = window.__pr.lay; return l.oy + (l.L / 2) * l.s; });
 ok(Math.abs(pb.y + pb.height / 2 - midY) < 2, "PLAY sits on the centre spot");
@@ -104,6 +105,8 @@ ok((await page.locator("#vsLv").textContent()) === "LEVEL 1" && (await page.loca
 ok((await page.locator("#vsQuota").textContent()).includes("Score 1 goal"), "VS: says how many goals beat this opponent");
 ok(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--opp").trim().toLowerCase()) === "#2fe0c8", "the HUD takes the opponent's colour");
 await shot("03-vs");
+await wait(2400);
+ok(await page.evaluate(() => window.__pr.state) === "intro", "the first VS entrance holds long enough to read (still up after 2.8 s)");
 await page.waitForFunction(() => window.__pr.state === "ready", null, { timeout: 4000 });
 ok(await page.locator("#dragHint").isVisible(), "then the drag hint (first game only)");
 let m = await M();
@@ -141,15 +144,28 @@ m = await M();
 ok(m.mx >= 0.085 - 1e-6 && m.my <= m.L - 0.085 + 1e-6, "the mallet stays on the table");
 await page.evaluate(() => window.__pr.finger(0.5, window.__pr.match.T.L * 0.85));
 
-// real touch drag through the page
-const [sx, sy] = await page.evaluate(() => window.__pr.toScreen(0.3, window.__pr.match.T.L * 0.75));
+// real touch drag through the page: relative, so the mallet moves with the finger from where it is
+await wait(500);
+const m0 = await M();
+const [sx, sy] = await page.evaluate(() => window.__pr.toScreen(0.2, window.__pr.match.T.L * 0.95));
 await page.mouse.move(sx, sy);
 await page.mouse.down();
-await page.mouse.move(sx + 120, sy + 40, { steps: 6 });
+await wait(150);
+let mm = await M();
+ok(Math.abs(mm.mx - m0.mx) < 0.01 && Math.abs(mm.my - m0.my) < 0.01, "touching far from the mallet doesn't make it jump to the finger");
+const s = await page.evaluate(() => window.__pr.lay.s);
+await page.mouse.move(sx + 0.2 * s, sy - 0.15 * s, { steps: 6 });
 await wait(400);
-m = await M();
-const [tx] = await page.evaluate(([x, y]) => { const l = window.__pr.lay; return [(x - l.ox) / l.s, (y - l.oy) / l.s]; }, [sx + 120, sy + 40]);
-ok(Math.abs(m.mx - tx) < 0.03, `dragging moves the mallet to the finger (${m.mx.toFixed(2)} vs ${tx.toFixed(2)})`);
+mm = await M();
+ok(Math.abs(mm.mx - (m0.mx + 0.2)) < 0.02 && Math.abs(mm.my - (m0.my - 0.15)) < 0.02, `dragging moves the mallet by the finger's movement (${(mm.mx - m0.mx).toFixed(2)}, ${(mm.my - m0.my).toFixed(2)})`);
+// push past the side rail, then come back: it responds at once (the drag re-anchors at the edge)
+await page.mouse.move(sx + 2 * s, sy - 0.15 * s, { steps: 6 });
+await wait(300);
+const atEdge = (await M()).mx;
+await page.mouse.move(sx + 2 * s - 0.1 * s, sy - 0.15 * s, { steps: 3 });
+await wait(300);
+mm = await M();
+ok(atEdge > 0.9 && Math.abs(mm.mx - (atEdge - 0.1)) < 0.02, `at the rail, moving back responds at once (${atEdge.toFixed(2)} -> ${mm.mx.toFixed(2)})`);
 await page.mouse.up();
 
 // ---- the rail outside the slot is solid; a goal only counts through the slot ----
@@ -174,7 +190,8 @@ ok((await page.locator("#goalNum").textContent()) === "1", "the HUD counts your 
 await shot("05-goal");
 await page.waitForFunction(() => !document.getElementById("vs").classList.contains("hidden"), null, { timeout: 2500 });
 ok((await page.locator("#vsLv").textContent()) === "LEVEL 2" && (await page.locator("#vsName").textContent()) === "DASH", "the next opponent's entrance: LEVEL 2, DASH");
-ok((await page.locator("#botName").textContent()) === "DASH" && (await page.locator("#botLv").textContent()) === "2", "the HUD now shows DASH, level 2");
+await page.waitForFunction(() => document.getElementById("botName").textContent === "DASH", null, { timeout: 1500 });
+ok((await page.locator("#botLv").textContent()) === "2" && await page.evaluate(() => window.__pr.shownLevel) === 2, "during the entrance, the table and HUD change over to DASH, level 2");
 await shot("06-level-up");
 await waitPhase("live", 6000);
 m = await M();
@@ -234,21 +251,26 @@ const sv = await page.evaluate(() => window.__pr.save);
 ok(sv.best === 5 && sv.stats.games === 1 && sv.stats.goals === 5 && sv.stats.conceded === 3, `game over saves best ${sv.best}, games ${sv.stats.games}, goals ${sv.stats.goals}`);
 ok((await page.locator("#overScore").textContent()) === "5", "the card shows your goals");
 ok(sv.unlocked.mallets.includes("comet") && sv.unlocked.pucks.includes("neon"), "5 goals unlocks the Comet mallet and Neon puck");
-ok((await page.locator("#overUnlock").textContent()).includes("Comet"), "the card says what you unlocked");
+ok((await page.locator("#overUnlock").textContent()).startsWith("New designs unlocked"), "the result says new designs were unlocked");
 ok(await page.locator("#overFace img").count() === 1, "the card shows your face");
 ok(await page.evaluate(() => getComputedStyle(document.querySelector("#overFace img")).objectFit) === "contain", "the card's face is contain-fit (whole image)");
 const local = await page.evaluate(() => JSON.parse(localStorage.getItem("puckrush.save") || "null"));
 ok(local && local.best === 5, "the save is written (local mirror)");
 await page.waitForFunction(() => window.__pr.save.boardSent, null, { timeout: 4000 }).catch(() => {});
 ok(!(await page.locator("#overBoardBtn").isDisabled()), "the first score sent unlocks the Leaderboard");
-const status = await page.locator("#overStatus").textContent();
-ok(!/error|fail|timeout|unsupported|refused/i.test(status), `no error codes on the card ("${status}")`);
+const overText = await page.locator("#over").textContent();
+ok(!/leaderboard|error|fail|timeout|unsupported|refused/i.test(overText), "no leaderboard lines or error codes on the result");
+ok(!(await page.locator("#overStyleBtn").count()), "the result has Home and Leaderboard only (Style is on the home screen)");
+const rb = await page.locator("#retryBtn").boundingBox();
+ok(Math.abs(rb.y + rb.height / 2 - midY) < 2 && (await page.locator("#retryBtn").textContent()) === "RETRY", "RETRY sits on the centre spot");
 await shot("07-game-over");
 
 // ---- home: best, Style badge, Style select ----
 await page.locator("#overHomeBtn").click();
 await wait(300);
-ok((await page.locator("#homeBestNum").textContent()) === "5", "home shows the best");
+ok((await page.locator("#homeBestNum").textContent()) === "5" && await page.locator("#homeBest").isVisible(), "home shows BEST 5 in a pill");
+ok(await page.locator("#homeFace img").count() === 1 && await page.evaluate(() => getComputedStyle(document.querySelector("#homeFace img")).objectFit) === "contain", "the BEST pill shows your face, whole");
+ok(!(await page.locator("#home").textContent()).toLowerCase().includes("leaderboard"), "home shows one best, no separate leaderboard line");
 ok(await page.locator("#styleBadge").isVisible(), "Style shows NEW after an unlock");
 await page.locator("#styleBtn").click();
 await wait(250);
@@ -267,7 +289,7 @@ await page.locator("#styleClose").click();
 // ---- second game: no drag hint ----
 await page.locator("#playBtn").click();
 await wait(300);
-await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 4000 });
+await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 6000 });
 ok(!(await page.locator("#dragHint").isVisible()), "the drag hint shows only on the very first game");
 await page.locator("#pauseBtn").click();
 await page.locator("#quitBtn").click();
@@ -278,7 +300,9 @@ const p2 = await ctx.newPage();
 p2.on("pageerror", (e) => errors.push(String(e)));
 await p2.goto(BASE + "?fresh");
 await p2.waitForFunction(() => window.__pr?.ready === true);
-await wait(400);
+await p2.evaluate(() => { window.__pr.save.flags.dragHint = true; window.__pr.play(); });
+await p2.waitForFunction(() => window.__pr.state === "play", null, { timeout: 6000 });
+await wait(300);
 const fr = await p2.evaluate(() => { const r = window.__pr.faceRect; const l = window.__pr.lay; return r && { w: r.w, h: r.h, R: 0.085 * l.s }; });
 ok(fr && Math.abs(fr.w - fr.h) < 0.5, "the avatar on the mallet is drawn whole (square in, square out, nothing cropped)");
 ok(fr && fr.w > fr.R * 1.2 && fr.w * Math.SQRT2 <= fr.R * 2 + 1, `the avatar reads clearly but stays inside the mallet (${fr && Math.round(fr.w)} px on a ${fr && Math.round(fr.R * 2)} px mallet)`);
