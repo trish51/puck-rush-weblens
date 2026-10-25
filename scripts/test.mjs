@@ -104,6 +104,8 @@ ok(await page.evaluate(() => getComputedStyle(document.documentElement).getPrope
 await shot("03-vs");
 await wait(900);
 ok(await state() === "intro", "the VS entrance stays up long enough to read (1.3 s in)");
+await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 1200 }).catch(() => {});
+ok(await state() === "play", "the first VS entrance is over by about 2.5 s");
 await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 2000 });
 ok(!(await page.locator("#dragHint").isVisible()), "after How to, no separate drag hint: play starts");
 let m = await M();
@@ -163,6 +165,12 @@ m = await M();
 ok(m.goals === 0 && m.phase === "live", "a puck centred just outside the slot hits the post and doesn't count");
 await page.evaluate(() => { const b = window.__pr.match.bot; b.update = b._update; });
 
+// a rally in motion, for the README
+await page.evaluate(() => { const T = window.__pr.match.T; T.m[0].x = 0.32; T.puck.x = 0.42; T.puck.y = T.L * 0.62; T.puck.vx = 1.2; T.puck.vy = -2.6; });
+await wait(170);
+await shot("04-play");
+await wait(1500);
+
 // ---- you score: PIP needs 1 goal, so the next opponent comes on; serve to the bot ----
 ok(await page.locator("#pips i").count() === 1, "PIP's quota: one dot");
 await score("me");
@@ -214,7 +222,7 @@ ok(await state() === "paused", "hiding the Lens pauses the game");
 const frozen = await M();
 await wait(300);
 ok((await M()).px === frozen.px, "nothing moves while paused");
-await shot("06-paused");
+await shot("07-paused");
 await page.evaluate(() => {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
   document.dispatchEvent(new Event("visibilitychange"));
@@ -248,7 +256,7 @@ const rb = await page.locator("#retryBtn").boundingBox();
 ok(Math.abs(rb.y + rb.height / 2 - midY) < 2 && (await page.locator("#retryBtn").textContent()) === "RETRY", "RETRY sits on the centre spot");
 const below = await page.evaluate(() => ["#overBeaten", "#overUnlock", "#overHomeBtn", "#overBoardBtn"].map((s) => document.querySelector(s).getBoundingClientRect().top));
 ok(below.every((y) => y > rb.y + rb.height), "who you beat, the unlock line and the buttons sit below RETRY; the score above it");
-await shot("07-game-over");
+await shot("08-game-over");
 
 // ---- home: best, Style badge, Style select ----
 await page.locator("#overHomeBtn").click();
@@ -259,7 +267,7 @@ ok(!(await page.locator("#home").textContent()).toLowerCase().includes("leaderbo
 ok(await page.locator("#styleBadge").isVisible(), "Style shows NEW after an unlock");
 await page.locator("#styleBtn").click();
 await wait(250);
-await shot("08-style");
+await shot("09-style");
 await page.locator("#malletNext").click();
 await page.locator("#puckNext").click();
 await wait(100);
@@ -301,6 +309,17 @@ await p2.close();
 
 ok(errors.length === 0, `no console errors ${errors.length ? JSON.stringify(errors) : ""}`);
 ok(offsite.length === 0, `no network beyond the Lens ${offsite.length ? JSON.stringify(offsite) : ""}`);
+
+// ---- the Lens build has no dev mode at all ----
+ok(await page.locator(".dev-chip, .dev-panel").count() === 0, "no DEV switch or dev panel in the Lens build");
+ok(await page.evaluate(() => window.__pr.dev === undefined && window.__pr.showLevel === undefined && window.__pr.icon === undefined), "no dev hooks in the Lens build");
+await page.goto(BASE + "?debug&god&autoplay&bot=8&lives=9&standin");
+await page.waitForFunction(() => window.__pr?.ready === true);
+await wait(400);
+ok(await page.locator(".dev-chip, .dev-panel").count() === 0 && !(await page.locator("#buildTag").isVisible()), "dev URL flags do nothing in the Lens build (no switch, no debug text)");
+await page.evaluate(() => { window.__pr.save.flags.seenHelp = true; window.__pr.play(); });
+await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 5000 });
+ok(await page.evaluate(() => window.__pr.match.level === 1 && window.__pr.match.lives === 3 && !window.__pr.match.god && !window.__pr.match.auto), "?bot, ?lives, ?god and ?autoplay are ignored in the Lens build");
 
 // ---- the build itself ----
 const html = fs.readFileSync("dist/index.html", "utf8");

@@ -46,7 +46,7 @@ const HINT_SHOW = 2.6;
 const HINT_FADE = 0.45;
 /** VS entrance: slide in, hold (longer at the start of a game, so it can be read), slide out (s) */
 const VS_IN = 0.42;
-const VS_HOLD_START = 1.6;
+const VS_HOLD_START = 1.2; // about 2 s in all at the start of a game
 const VS_HOLD_NEXT = 1.1;
 const VS_OUT = 0.4;
 /** the opponent changes over this long into their entrance, once the bands are across (s) */
@@ -846,6 +846,8 @@ async function boot(): Promise<void> {
     showLevel: DEV_TOOLS ? (n: number) => { match.level = n; match.levelGoals = 0; shownLevel = n; setOpp(n); hud(); } : undefined,
     /** test builds: play an opponent's VS entrance */
     vs: DEV_TOOLS ? (n: number) => intro(n) : undefined,
+    /** test builds only: the Lens icon renderer (scripts/make_icon.mjs) */
+    icon: DEV_TOOLS ? async (cv: HTMLCanvasElement) => (await import("./icon")).drawIcon(cv) : undefined,
   };
 }
 void boot();
