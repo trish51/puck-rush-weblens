@@ -10,6 +10,14 @@
 </p>
 
 <p align="center">
+  <b><a href="https://www.snapchat.com/lens/3bea59d9e92d49f3b124e475926bf7d9">▶ Play Puck Rush on Snapchat</a></b>
+</p>
+<p align="center">
+  <img src="docs/snapcode.png" width="180" alt="Snapcode for Puck Rush: scan in Snapchat to play" /><br />
+  <i>Scan with the Snapchat camera to play.</i>
+</p>
+
+<p align="center">
   <img src="docs/preview.gif" width="240" alt="Gameplay: the home screen, PIP's VS entrance, rallies, goals that bring on DASH and RIVET, goals against, and the result screen" />
   <br /><sub><a href="docs/preview.mp4">Watch the full 33-second gameplay video (MP4, 720×1280)</a></sub>
 </p>
