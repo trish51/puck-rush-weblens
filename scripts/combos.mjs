@@ -86,7 +86,7 @@ for (const vp of VIEWPORTS) {
   await shot("home");
 
   // ---- every opponent: HUD and VS ----
-  await page.evaluate(() => { window.__pr.save.flags.dragHint = true; window.__pr.play(); });
+  await page.evaluate(() => { window.__pr.save.flags.dragHint = true; window.__pr.save.flags.seenHelp = true; window.__pr.play(); });
   await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 5000 });
   for (const lv of LEVELS) {
     await page.evaluate((lv) => window.__pr.showLevel(lv), lv);
@@ -225,7 +225,7 @@ for (const vp of VIEWPORTS) {
   await page.waitForTimeout(250);
 
   // ---- game over (the longest card: a new record, opponents beaten, an unlock) ----
-  await page.evaluate(() => { window.__pr.save.best = 4; window.__pr.save.flags.dragHint = true; window.__pr.play(); });
+  await page.evaluate(() => { window.__pr.save.best = 4; window.__pr.save.flags.dragHint = true; window.__pr.save.flags.seenHelp = true; window.__pr.play(); });
   await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 5000 });
   await page.evaluate(() => { const m = window.__pr.match; m.goals = 12; m.level = 8; m.lives = 1; m.phase = "live"; const T = m.T; T.puck.live = true; T.puck.x = 0.5; T.puck.y = T.L + 0.03; T.puck.vy = 2; });
   await page.waitForFunction(() => window.__pr.state === "over", null, { timeout: 6000 });
@@ -240,6 +240,11 @@ for (const vp of VIEWPORTS) {
   check(inside(card, vp), "game over: the result fits on screen");
   for (const sel of ["#retryBtn", "#overHomeBtn", "#overBoardBtn"]) check(inside(await box(sel), vp), `game over ${sel} on screen`);
   check(!overlap(card, { x: again.x - 14, y: again.y - 14, width: again.width + 28, height: again.height + 28 }), `game over: the result clears RETRY and its ring (${Math.round(again.y - 14 - card.y - card.height)} px)`);
+  const more = await page.evaluate(() => [...document.querySelectorAll(".result-more > *")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; }));
+  check(more.every((b) => inside(b, vp)), "game over: who you beat, the unlock line and the buttons fit on screen");
+  check(more.every((b) => b.y >= again.y + again.height + 14 - 1), `game over: the details sit below RETRY and its ring`);
+  for (let i = 1; i < more.length; i++) check(more[i].y >= more[i - 1].y + more[i - 1].height - 0.5, "game over: the details below RETRY don't overlap each other");
+  if (vp.phone) check(more.every((b) => b.y + b.height <= vp.h - 8), "game over: the buttons stay clear of the bottom edge");
   const corner = await page.evaluate(() => [...document.querySelectorAll(".result > *, .result > * > *")].filter((e) => e.offsetParent).some((e) => { const r = e.getBoundingClientRect(); return r.left < 64 && r.top < 64 && r.width > 0; }));
   check(!corner, "game over: nothing under the Lens close button (top left)");
   const fits = await page.evaluate(() => [...document.querySelectorAll(".result *")].every((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === "inline"));

@@ -46,8 +46,8 @@ const HINT_SHOW = 2.6;
 const HINT_FADE = 0.45;
 /** VS entrance: slide in, hold (longer at the start of a game, so it can be read), slide out (s) */
 const VS_IN = 0.42;
-const VS_HOLD_START = 3.0;
-const VS_HOLD_NEXT = 2.0;
+const VS_HOLD_START = 1.6;
+const VS_HOLD_NEXT = 1.1;
 const VS_OUT = 0.4;
 /** the opponent changes over this long into their entrance, once the bands are across (s) */
 const VS_SWAP = 0.35;
@@ -163,6 +163,19 @@ function setOpp(level: number): void {
 // ------------------------------------------------------------------ a game
 
 let starting = false;
+/** How to, over the real table. From the very first PLAY, its OK starts the game. */
+let helpThenPlay = false;
+function openHelp(thenPlay: boolean): void {
+  helpThenPlay = thenPlay;
+  idleTable();
+  match.T.m[0].x = HELP_X;
+  match.T.m[0].y = lay.L - HELP_FROM_END;
+  setOpp(1);
+  hud();
+  hearts(false);
+  setState("help");
+}
+
 async function play(): Promise<void> {
   unlockAudio();
   if (!saveReady()) {
@@ -174,6 +187,12 @@ async function play(): Promise<void> {
     $("playBtn").classList.remove("busy");
     starting = false;
   }
+  if (!save.flags.seenHelp && !helpThenPlay) {
+    // the very first game: how to play comes first (its OK starts the game)
+    openHelp(true);
+    return;
+  }
+  helpThenPlay = false;
   gameId++;
   stopAll();
   R.clearFx();
@@ -189,9 +208,10 @@ async function play(): Promise<void> {
   hearts(false);
   $("banner").classList.add("hidden");
   $("dragHint").classList.add("hidden");
-  // the opponent comes on, then (first game ever) the drag hint, then the first serve
+  // the opponent comes on, then the first serve. (The first game ever opens with How to, so the
+  // separate drag hint below only shows for a player who skipped it in an older save.)
   intro(match.level, () => {
-    if (!save.flags.dragHint) {
+    if (!save.flags.dragHint && !save.flags.seenHelp) {
       save.flags.dragHint = true;
       void persist();
       hintT = 0;
@@ -411,8 +431,12 @@ function gameOver(): void {
   best.innerHTML = isBest ? (prev > 0 ? `NEW BEST <b>${g}</b> <s>was ${prev}</s>` : `FIRST BEST <b>${g}</b>`) : `BEST <b>${save.best}</b>`;
   // the opponents you beat, then the one who knocked you out
   let h = "";
-  for (let lv = 1; lv < match.level; lv++) h += `<img src="${medal(lv, 52)}" alt="${botName(lv)} beaten" />`;
-  h += `${match.level > 1 ? `<span class="sep">·</span>` : ""}<span>Knocked out by</span><img class="ko" src="${medal(match.level, 52)}" alt="" /><span>${botName(match.level)}</span>`;
+  if (match.level > 1) {
+    h += `<div class="beat-row"><span>Beat</span>`;
+    for (let lv = 1; lv < match.level; lv++) h += `<img src="${medal(lv, 52)}" alt="${botName(lv)}" />`;
+    h += `</div>`;
+  }
+  h += `<div class="beat-row"><span>Knocked out by</span><img class="ko" src="${medal(match.level, 52)}" alt="" /><b>${botName(match.level)}</b></div>`;
   $("overBeaten").innerHTML = h;
   const un = $("overUnlock");
   const nm = nextMilestone(save.best);
@@ -593,29 +617,24 @@ function onTap(id: string, fn: () => void, quiet = false): void {
   el.addEventListener("click", () => {
     if ((el as HTMLButtonElement).disabled) return;
     unlockAudio();
-    if (!quiet) sfx.click();
     fn();
+    // after the action: going home stops every game sound, and must not cut this click off
+    if (!quiet) sfx.click();
   });
 }
 
 onTap("playBtn", () => void play(), true);
 onTap("retryBtn", () => void play(), true);
 onTap("overHomeBtn", goHome);
-onTap("helpBtn", () => {
-  idleTable();
-  match.T.m[0].x = HELP_X;
-  match.T.m[0].y = lay.L - HELP_FROM_END;
-  setOpp(1);
-  hud();
-  hearts(false);
-  setState("help");
-});
+onTap("helpBtn", () => openHelp(false));
 onTap("helpClose", () => {
-  if (!save.flags.seenHelp) {
+  if (!save.flags.seenHelp || !save.flags.dragHint) {
     save.flags.seenHelp = true;
+    save.flags.dragHint = true; // How to covers dragging: no separate hint after it
     void persist();
   }
-  goHome();
+  if (helpThenPlay) void play();
+  else goHome();
 });
 onTap("styleBtn", openStyle);
 onTap("styleClose", closeStyle);

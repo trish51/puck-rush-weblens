@@ -88,42 +88,25 @@ ok(Math.abs(pb.y + pb.height / 2 - midY) < 2, "PLAY sits on the centre spot");
 const t = await page.evaluate(() => { const l = window.__pr.lay; return { ox: l.ox, w: l.w, L: l.L }; });
 ok(t.ox < 30 && t.L >= 1.6 && t.L <= 2.25, `the table fills the screen (side rail ${Math.round(t.ox)} px, length ${t.L.toFixed(2)})`);
 
-// ---- how to play ----
-await page.locator("#helpBtn").click();
-await wait(250);
-ok(await page.locator("#help").isVisible(), "? opens how to play");
+// ---- first PLAY ever: How to comes first; its OK starts the game ----
+await page.locator("#playBtn").click();
+await wait(300);
+ok(await state() === "help" && await page.locator("#help").isVisible(), "the very first PLAY opens How to play");
+ok((await page.locator(".note .num").allTextContents()).join("") === "4123", "How to: four numbered callouts");
 await shot("02-how-to-play");
 await page.locator("#helpClose").click();
-await wait(200);
-ok(await state() === "home", "Got it! goes back home");
-
-// ---- first PLAY ever: the opponent's entrance, then the drag hint, before play starts ----
-await page.locator("#playBtn").click();
 await wait(400);
-ok(await state() === "intro" && await page.locator("#vs").isVisible(), "PLAY opens with the first opponent's VS entrance");
+ok(await state() === "intro" && await page.locator("#vs").isVisible(), "its OK goes straight into the game: the first opponent's VS entrance");
+ok(await page.evaluate(() => window.__pr.save.flags.seenHelp), "How to is remembered");
 ok((await page.locator("#vsLv").textContent()) === "LEVEL 1" && (await page.locator("#vsName").textContent()) === "PIP", "VS: LEVEL 1, PIP");
 ok((await page.locator("#vsQuota").textContent()).includes("Score 1 goal"), "VS: says how many goals beat this opponent");
 ok(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--opp").trim().toLowerCase()) === "#2fe0c8", "the HUD takes the opponent's colour");
 await shot("03-vs");
-await wait(2400);
-ok(await page.evaluate(() => window.__pr.state) === "intro", "the first VS entrance holds long enough to read (still up after 2.8 s)");
-await page.waitForFunction(() => window.__pr.state === "ready", null, { timeout: 4000 });
-ok(await page.locator("#dragHint").isVisible(), "then the drag hint (first game only)");
+await wait(900);
+ok(await state() === "intro", "the VS entrance stays up long enough to read (1.3 s in)");
+await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 2000 });
+ok(!(await page.locator("#dragHint").isVisible()), "after How to, no separate drag hint: play starts");
 let m = await M();
-ok(!m.live && m.phase === "idle", "no puck while the hint is up");
-const hb = await page.locator("#dragHint p").boundingBox();
-await page.evaluate(() => window.__pr.finger(0.25, window.__pr.match.T.L * 0.85));
-await wait(500);
-m = await M();
-ok(m.mx < 0.33, `you can already drag while the hint shows (mallet x ${m.mx.toFixed(2)})`);
-await shot("04-drag-hint");
-await page.waitForFunction(() => document.getElementById("dragHint").classList.contains("fade"), null, { timeout: 4000 });
-const hb2 = await page.locator("#dragHint p").boundingBox();
-ok(hb2 && Math.abs(hb2.y - hb.y) < 1 && Math.abs(hb2.height - hb.height) < 1, "the hint fades in place (no layout jump)");
-ok(await state() === "ready", "the hint fades out before play begins");
-await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 3000 });
-ok(!(await page.locator("#dragHint").isVisible()), "the hint is gone when play begins");
-ok(await page.evaluate(() => window.__pr.save.flags.dragHint), "the drag hint is remembered");
 await waitPhase("live");
 m = await M();
 ok(m.py > m.L / 2, "the first puck is served to you");
@@ -263,6 +246,8 @@ ok(!/leaderboard|error|fail|timeout|unsupported|refused/i.test(overText), "no le
 ok(!(await page.locator("#overStyleBtn").count()), "the result has Home and Leaderboard only (Style is on the home screen)");
 const rb = await page.locator("#retryBtn").boundingBox();
 ok(Math.abs(rb.y + rb.height / 2 - midY) < 2 && (await page.locator("#retryBtn").textContent()) === "RETRY", "RETRY sits on the centre spot");
+const below = await page.evaluate(() => ["#overBeaten", "#overUnlock", "#overHomeBtn", "#overBoardBtn"].map((s) => document.querySelector(s).getBoundingClientRect().top));
+ok(below.every((y) => y > rb.y + rb.height), "who you beat, the unlock line and the buttons sit below RETRY; the score above it");
 await shot("07-game-over");
 
 // ---- home: best, Style badge, Style select ----
@@ -286,13 +271,19 @@ sel = await page.evaluate(() => window.__pr.save.selected);
 ok(sel.mallet === "comet" && (await page.locator("#malletState").textContent()) === "Score 10 to unlock", "Style: a locked design shows what unlocks it and isn't selected");
 await page.locator("#styleClose").click();
 
-// ---- second game: no drag hint ----
+// ---- second game: no How to; How to from the home screen goes back home ----
 await page.locator("#playBtn").click();
 await wait(300);
-await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 6000 });
-ok(!(await page.locator("#dragHint").isVisible()), "the drag hint shows only on the very first game");
+ok(await state() === "intro", "later games skip How to");
+await page.waitForFunction(() => window.__pr.state === "play", null, { timeout: 4000 });
 await page.locator("#pauseBtn").click();
 await page.locator("#quitBtn").click();
+await wait(200);
+await page.locator("#helpBtn").click();
+await wait(250);
+await page.locator("#helpClose").click();
+await wait(250);
+ok(await state() === "home", "How to opened from home: OK goes back home");
 await wait(200);
 
 // ---- Bitmoji on the mallet: the whole square image, sized inside the mallet ----
@@ -300,7 +291,7 @@ const p2 = await ctx.newPage();
 p2.on("pageerror", (e) => errors.push(String(e)));
 await p2.goto(BASE + "?fresh");
 await p2.waitForFunction(() => window.__pr?.ready === true);
-await p2.evaluate(() => { window.__pr.save.flags.dragHint = true; window.__pr.play(); });
+await p2.evaluate(() => { window.__pr.save.flags.dragHint = true; window.__pr.save.flags.seenHelp = true; window.__pr.play(); });
 await p2.waitForFunction(() => window.__pr.state === "play", null, { timeout: 6000 });
 await wait(300);
 const fr = await p2.evaluate(() => { const r = window.__pr.faceRect; const l = window.__pr.lay; return r && { w: r.w, h: r.h, R: 0.085 * l.s }; });

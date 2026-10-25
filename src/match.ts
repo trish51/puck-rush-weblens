@@ -14,7 +14,7 @@ export const GOAL_PAUSE = 1.5;
 /** the puck drops onto the table this long before it can be hit (s) */
 export const SERVE_DROP = 0.45;
 /** extra pause after a goal that brings in a new opponent (their intro plays) (s) */
-export const LEVEL_INTRO = 2.3;
+export const LEVEL_INTRO = 1.4;
 
 export type MatchEv =
   | PhysEv

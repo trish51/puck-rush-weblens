@@ -224,7 +224,7 @@ body[data-state="help"] .pause-chip { display: none; }
 .vs-name.you { text-shadow: 0 0 4px #fff, 0 0 14px var(--you), 0 0 32px var(--you); }
 .vs-tag { font-weight: 600; font-size: 14px; color: var(--text); }
 .vs-quota { margin-top: 6px; align-self: flex-start; font-weight: 800; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--night); background: var(--opp); padding: 3px 10px; border-radius: 12px; }
-.vs.in .vs-quota { animation: quota 0.9s ease 0.75s 2; }
+.vs.in .vs-quota { animation: quota 0.8s ease 0.5s 1; }
 @keyframes quota { 40% { transform: scale(1.12); box-shadow: 0 0 18px rgba(var(--opp-rgb), 0.9); } }
 .vs-lives { display: flex; gap: 4px; margin-top: 6px; }
 .vs-lives svg { width: 18px; height: 18px; color: var(--you); filter: drop-shadow(0 0 4px rgba(255, 51, 85, 0.8)); }
@@ -242,34 +242,39 @@ body[data-state="help"] .pause-chip { display: none; }
 
 /* ---------- game over: the result floats over the opponent's half; RETRY on the centre spot ---------- */
 .over { z-index: 20; background: linear-gradient(180deg, rgba(5, 7, 15, 0.78) 0%, rgba(5, 7, 15, 0.55) 50%, rgba(5, 7, 15, 0.35) 100%); animation: fadein 0.3s ease; }
-.result { position: absolute; left: 16px; right: 16px; top: max(calc(var(--oy) + 10px), calc(var(--safe-top) + 12px)); bottom: calc(100% - var(--mid) + 86px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.result { position: absolute; left: 16px; right: 16px; top: max(calc(var(--oy) + 10px), calc(var(--safe-top) + 12px)); bottom: calc(100% - var(--mid) + 92px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+.result-more { position: absolute; left: 16px; right: 16px; top: calc(var(--mid) + 94px); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.result-more > * { animation: rise 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) 0.3s both; }
 .result > * { animation: rise 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
 .result > :nth-child(2) { animation-delay: 0.08s; }
 .result > :nth-child(3) { animation-delay: 0.16s; }
 .result > :nth-child(4) { animation-delay: 0.24s; }
 .result > :nth-child(5) { animation-delay: 0.32s; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-.result-title { font-family: var(--sign); font-size: min(7.6vw, 36px); line-height: 1; color: #fff3f6; text-shadow: 0 0 4px #fff, 0 0 12px var(--pink), 0 0 28px var(--pink); }
+.result-title { font-family: var(--sign); font-size: min(7.6vw, 38px); line-height: 1; color: #fff3f6; text-shadow: 0 0 4px #fff, 0 0 12px var(--pink), 0 0 28px var(--pink); }
 .result-title.record { color: #fff8dc; text-shadow: 0 0 4px #fff, 0 0 14px var(--gold), 0 0 32px var(--gold); }
 .result-row { display: flex; align-items: center; gap: 16px; }
-.over-face { width: 72px; height: 72px; flex: none; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 40% 35%, #2a3470, #10153a); box-shadow: 0 0 0 3px var(--you), 0 0 18px rgba(255, 51, 85, 0.6); overflow: visible; }
+.over-face { width: 84px; height: 84px; flex: none; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 40% 35%, #2a3470, #10153a); box-shadow: 0 0 0 3px var(--you), 0 0 18px rgba(255, 51, 85, 0.6); overflow: visible; }
 .digits { display: flex; align-items: baseline; gap: 8px; }
-.digits b { font-family: var(--sign); font-weight: 400; font-size: 72px; line-height: 1; color: #fff8dc; text-shadow: 0 0 6px var(--gold), 0 0 22px rgba(255, 210, 63, 0.7); font-variant-numeric: tabular-nums; }
+.digits b { font-family: var(--sign); font-weight: 400; font-size: 84px; line-height: 1; color: #fff8dc; text-shadow: 0 0 6px var(--gold), 0 0 22px rgba(255, 210, 63, 0.7); font-variant-numeric: tabular-nums; }
 .digits span { font-weight: 800; font-size: 12px; letter-spacing: 3px; color: var(--dim); }
 .over .best-pill { padding-left: 14px; }
-.beaten { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; min-height: 28px; font-size: 12px; font-weight: 700; color: var(--dim); }
+.beaten { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; color: var(--dim); }
+.beat-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; min-height: 26px; }
+.beat-row b { color: var(--text); font-weight: 800; letter-spacing: 1px; }
 .beaten img { width: 26px; height: 26px; }
 .beaten img.ko { filter: drop-shadow(0 0 6px rgba(255, 51, 85, 0.9)); }
-.beaten .sep { margin: 0 4px; }
 .over-unlock { padding: 7px 14px; border-radius: 15px; background: rgba(255, 210, 63, 0.1); box-shadow: 0 0 0 1.5px rgba(255, 210, 63, 0.5); color: #ffe48a; font-size: 13px; font-weight: 700; text-wrap: balance; }
 .over-unlock.got { background: rgba(255, 210, 63, 0.18); box-shadow: 0 0 0 1.5px rgba(255, 210, 63, 0.8), 0 0 16px rgba(255, 210, 63, 0.35); }
-.over .chips { top: calc(var(--mid) + 100px); }
+.over .chips { position: relative; top: auto; margin-top: 6px; }
 /* short phones: a tighter result so it fits above RETRY */
 @media (max-height: 700px) {
-  .result { gap: 7px; bottom: calc(100% - var(--mid) + 80px); }
-  .result-title { font-size: min(7.4vw, 28px); }
-  .over-face { width: 56px; height: 56px; }
-  .digits b { font-size: 54px; }
+  .result { gap: 10px; bottom: calc(100% - var(--mid) + 84px); }
+  .result-title { font-size: min(7.6vw, 30px); }
+  .result-more { top: calc(var(--mid) + 86px); gap: 8px; }
+  .over .chips { margin-top: 2px; }
+  .over-face { width: 62px; height: 62px; }
+  .digits b { font-size: 62px; }
   .over-unlock { padding: 5px 12px; font-size: 12px; }
   .pill { height: 28px; }
 }
@@ -291,6 +296,6 @@ body[data-state="help"] .pause-chip { display: none; }
 .carousel-overlay .b { left: 0; right: 0; bottom: 0; height: 15.5%; }
 
 @media (prefers-reduced-motion: reduce) {
-  .play-puck, .play-puck::after, .drag-hint .swipe i, .vs.in .vs-quota, .result > * { animation: none; }
+  .play-puck, .play-puck::after, .drag-hint .swipe i, .vs.in .vs-quota, .result > *, .result-more > * { animation: none; }
   .logo span { animation: none; }
 }
